@@ -25,7 +25,7 @@ and [Audit configuration](https://fs-ise.github.io/workstation-setup/audit_confi
 for prerequisites, behavior, and verification guidance.
 
 > **Supported platform:** This repository is currently tested/supported on
-> **Fedora Workstation 44 x86_64**. The main playbook checks the operating
+> **Fedora Workstation 45 x86_64**. The main playbook checks the operating
 > system, major version, and architecture before it changes the workstation.
 
 ## Configuration ownership

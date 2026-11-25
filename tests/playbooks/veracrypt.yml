@@ -5,7 +5,7 @@
   vars:
     ansible_facts:
       distribution: Fedora
-      distribution_major_version: "44"
+      distribution_major_version: "45"
       architecture: x86_64
   tasks:
     - name: Read the VeraCrypt role tasks
@@ -23,11 +23,11 @@
         that:
           - veracrypt_version == "1.26.24"
           - veracrypt_rpm_fedora_version == "40"
-          - veracrypt_tested_fedora_versions == ["42", "43", "44"]
+          - veracrypt_tested_fedora_versions == ["42", "43", "44", "45"]
           - >-
             veracrypt_rpm_filename ==
             'veracrypt-1.26.24-Fedora-40-x86_64.rpm'
-          - "'Fedora-44' not in veracrypt_rpm_filename"
+          - "'Fedora-45' not in veracrypt_rpm_filename"
           - >-
             veracrypt_package_url ==
             'https://launchpad.net/veracrypt/trunk/1.26.24/+download/'
@@ -76,14 +76,14 @@
             'failed_when: false' not in veracrypt_tasks
           - "'is version(veracrypt_version' in veracrypt_tasks"
 
-    - name: Accept Fedora 44 for VeraCrypt
+    - name: Accept Fedora 45 for VeraCrypt
       ansible.builtin.include_tasks: ../../roles/veracrypt/tasks/platform.yml
 
     - name: Reject unsupported VeraCrypt platforms
       ansible.builtin.include_tasks: ../tasks/unsupported-platform.yml
       loop:
         - distribution: Ubuntu
-          distribution_major_version: "44"
+          distribution_major_version: "45"
           architecture: x86_64
         - distribution: Fedora
           distribution_major_version: "41"

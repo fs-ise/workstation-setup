@@ -4,7 +4,7 @@ title: "Cloud setup"
 
 Configure an existing server-oriented (non-GUI) Fedora Cloud or server VM with
 reusable development and research tools. This workflow is tested/supported on
-**Fedora 44 x86_64**.
+**Fedora 45 x86_64**.
 
 ```sh
 ansible-playbook -i inventory-cloud.ini -K playbooks/cloud-stack.yml

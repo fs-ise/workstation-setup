@@ -2,7 +2,7 @@
 title: "New machine"
 ---
 
-Provision a workstation in the following order. The supported starting point is Fedora Workstation 44 x86_64.
+Provision a workstation in the following order. The supported starting point is Fedora Workstation 45 x86_64.
 
 1. **[Install OS](install_os.qmd).** Install Fedora, apply the first system update, install Git and Make, and clone this repository.
 2. **[Apply configuration](install_configuration.qmd).** Run the canonical `make configure` workflow, then complete account sign-ins, credentials, GUI preferences, and other user-specific configuration that must remain manual.

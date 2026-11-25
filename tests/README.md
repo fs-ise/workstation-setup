@@ -1,7 +1,7 @@
 # Ansible CI tests
 
 The CI checks the complete Ansible setup statically and runs a deliberately small,
-safe subset in a Fedora 44 x86_64 container, matching the repository's supported
+safe subset in a Fedora 45 x86_64 container, matching the repository's supported
 platform. The execution test runs the `baseline`, `desktop_apps`,
 `borg_vorta`, and `keepassxc` roles with package installation, TeX Live, and
 Flathub disabled. Desktop cleanup uses a deliberately absent fixture package
@@ -69,7 +69,7 @@ Run the same unprivileged Fedora container used by GitHub Actions:
 docker run --rm \
   --volume "$PWD:/workspace:Z" \
   --workdir /workspace \
-  fedora:44 \
+  fedora:45 \
   bash -lc 'dnf install -y ansible-core git make python3-libdnf5 && ansible-galaxy collection install -r requirements.yml --upgrade && tests/run-idempotence.sh'
 ```
 

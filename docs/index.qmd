@@ -81,7 +81,7 @@ flowchart TB
 ```
 
 ::: {.callout-tip title="Supported platform"}
-The workstation and cloud stacks are tested/supported on **Fedora 44 x86_64**.
+The workstation and cloud stacks are tested/supported on **Fedora 45 x86_64**.
 Their preflight role rejects other distributions, Fedora major versions, and
 architectures before running installation or configuration roles. Use the lab
 stack for Fedora Workstation and the cloud stack for an existing server-oriented (non-GUI) system.
@@ -89,7 +89,7 @@ stack for Fedora Workstation and the cloud stack for an existing server-oriented
 
 The workstation stack includes:
 
-- Base: Fedora Workstation 44 x86_64, with a debloated GNOME configuration
+- Base: Fedora Workstation 45 x86_64, with a debloated GNOME configuration
 - Sync & Backup: Vorta/Borg, Nextcloud, Git + LFS
 - Development: SSH, Docker, Visual Studio Code, Python, R, RStudio
 - Research: LaTeX, Pandoc tooling, Quarto, Obsidian

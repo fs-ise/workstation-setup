@@ -5,24 +5,24 @@
   gather_facts: false
   vars:
     platform_cases:
+      - name: Fedora 45 x86_64
+        distribution: Fedora
+        version: "45"
+        architecture: x86_64
+        supported: true
       - name: Fedora 44 x86_64
         distribution: Fedora
         version: "44"
         architecture: x86_64
-        supported: true
-      - name: Another Fedora major version
-        distribution: Fedora
-        version: "43"
-        architecture: x86_64
         supported: false
       - name: Non-Fedora distribution
         distribution: Ubuntu
-        version: "44"
+        version: "45"
         architecture: x86_64
         supported: false
       - name: Non-x86_64 architecture
         distribution: Fedora
-        version: "44"
+        version: "45"
         architecture: aarch64
         supported: false
 

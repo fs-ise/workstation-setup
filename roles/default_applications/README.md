@@ -13,7 +13,7 @@ required or optional, and list the MIME types it handles. The role searches the
 system, user, and Flatpak application directories. A missing required entry
 fails clearly; a missing optional entry is skipped.
 
-Fedora 44's Thunderbird RPM exports
+Fedora's Thunderbird RPM exports
 `net.thunderbird.Thunderbird.desktop`. The association also retains
 `org.mozilla.Thunderbird.desktop` for Flatpak and `thunderbird.desktop` for
 older installations. Candidate order determines which entry is selected when
