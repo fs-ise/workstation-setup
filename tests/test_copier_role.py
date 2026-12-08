@@ -35,6 +35,16 @@ class CopierRoleTests(unittest.TestCase):
         )
         self.assertIn("changed_when: false", TASKS)
 
+    def test_repairs_a_stale_launcher_only_when_it_points_into_the_uv_tool(self):
+        self.assertIn("copier_launcher.stat.lnk_source", TASKS)
+        self.assertIn("copier_uv_tool_dir ~ '/' ~ copier_package", TASKS)
+        self.assertIn("copier_launcher_uv_managed", TASKS)
+        self.assertIn("Repair a stale uv-managed Copier environment", TASKS)
+        self.assertIn(
+            "not copier_launcher.stat.exists or copier_launcher_uv_managed",
+            TASKS,
+        )
+
     def test_docs_explain_the_extension_and_trust_requirement(self):
         self.assertIn("copier_template_extensions.TemplateExtensionLoader", DOCS)
         self.assertIn("--trust", DOCS)

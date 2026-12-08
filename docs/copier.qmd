@@ -7,6 +7,10 @@ Install Copier and the template extension loader in the target user's isolated
 `copier_template_extensions.TemplateExtensionLoader` in `copier.yml`. The normal
 `make configure` workflow installs Copier automatically.
 
+If uv cannot list Copier but its launcher points to Copier's expected uv tool
+environment, the role repairs that environment. It stops rather than replacing
+a launcher managed by another installer.
+
 ```sh
 ansible-playbook -i inventory -K playbooks/lab-stack.yml --tags baseline,copier
 ```

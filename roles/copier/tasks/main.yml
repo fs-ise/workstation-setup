@@ -22,15 +22,25 @@
     follow: false
   register: copier_launcher
 
+- name: Determine whether an existing Copier launcher belongs to uv
+  ansible.builtin.set_fact:
+    copier_launcher_uv_managed: >-
+      {{
+        (copier_launcher.stat.islnk | default(false))
+        and (copier_launcher.stat.lnk_source | default(''))
+          == (copier_uv_tool_dir ~ '/' ~ copier_package ~ '/bin/' ~ copier_package)
+      }}
+  changed_when: false
+
 - name: Avoid replacing a Copier launcher not managed by uv
   ansible.builtin.assert:
     that:
-      - not copier_launcher.stat.exists
+      - not copier_launcher.stat.exists or copier_launcher_uv_managed
     fail_msg: >-
       {{ copier_launcher.stat.path }} already exists, but uv does not list Copier
-      as one of {{ target_user }}'s managed tools. Manage this existing
-      installation with its current installer or migrate it before enabling the
-      Copier role.
+      as one of {{ target_user }}'s managed tools and it does not point to the
+      expected uv tool environment. Manage this existing installation with its
+      current installer or migrate it before enabling the Copier role.
   when: "'copier v' not in copier_uv_tools.stdout"
 
 - name: Install Copier with the template extensions loader
@@ -49,7 +59,32 @@
     UV_TOOL_DIR: "{{ copier_uv_tool_dir }}"
     UV_TOOL_BIN_DIR: "{{ copier_uv_tool_bin_dir }}"
     PATH: "{{ copier_uv_tool_bin_dir }}:/usr/local/bin:/usr/bin:/bin"
-  when: "'copier v' not in copier_uv_tools.stdout"
+  when:
+    - "'copier v' not in copier_uv_tools.stdout"
+    - not copier_launcher.stat.exists
+  changed_when: true
+
+- name: Repair a stale uv-managed Copier environment
+  become: true
+  become_user: "{{ target_user }}"
+  ansible.builtin.command:
+    argv:
+      - uv
+      - tool
+      - install
+      - --force
+      - --with
+      - "{{ copier_template_extensions_package }}"
+      - "{{ copier_package }}"
+  environment:
+    HOME: "{{ target_home }}"
+    UV_TOOL_DIR: "{{ copier_uv_tool_dir }}"
+    UV_TOOL_BIN_DIR: "{{ copier_uv_tool_bin_dir }}"
+    PATH: "{{ copier_uv_tool_bin_dir }}:/usr/local/bin:/usr/bin:/bin"
+  when:
+    - "'copier v' not in copier_uv_tools.stdout"
+    - copier_launcher.stat.exists
+    - copier_launcher_uv_managed
   changed_when: true
 
 - name: Add the template extensions loader to an existing uv-managed Copier

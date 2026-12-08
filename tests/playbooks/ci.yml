@@ -6,6 +6,8 @@
   vars:
     target_user: root
     target_home: /root
+    copier_uv_tool_dir: /root/.cache/workstation-setup-ci/uv-tools
+    copier_uv_tool_bin_dir: /root/.cache/workstation-setup-ci/bin
     baseline_required_packages: []
     # Exercise DNF's idempotent state=absent behavior with a package that is
     # deliberately not installed in the disposable Fedora container.
@@ -28,6 +30,58 @@
         required: false
         mime_types: [application/pdf]
   pre_tasks:
+    - name: Ensure the CI Copier uv tool directories exist
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - "{{ copier_uv_tool_dir }}/copier/bin"
+        - "{{ copier_uv_tool_bin_dir }}"
+
+    - name: Seed a fake uv CLI for Copier recovery coverage
+      ansible.builtin.copy:
+        dest: "{{ copier_uv_tool_bin_dir }}/uv"
+        mode: "0755"
+        force: false
+        content: |
+          #!/bin/sh
+          set -eu
+
+          case "$*" in
+            "tool list --show-with")
+              if [ -f "$UV_TOOL_DIR/copier/.ci-installed" ]; then
+                printf '%s\n' 'copier v9.9.0' '  - copier-template-extensions'
+              fi
+              ;;
+            "tool install --force --with copier-template-extensions copier")
+              mkdir -p "$UV_TOOL_DIR/copier/bin"
+              printf '%s\n' '#!/bin/sh' 'printf "%s\\n" "Copier version 9.9.0"' \
+                > "$UV_TOOL_DIR/copier/bin/copier"
+              chmod 0755 "$UV_TOOL_DIR/copier/bin/copier"
+              touch "$UV_TOOL_DIR/copier/.ci-installed"
+              ;;
+            *)
+              printf 'Unexpected fake uv invocation: %s\n' "$*" >&2
+              exit 2
+              ;;
+          esac
+
+    - name: Seed an incomplete Copier uv launcher
+      ansible.builtin.copy:
+        dest: "{{ copier_uv_tool_dir }}/copier/bin/copier"
+        mode: "0755"
+        force: false
+        content: |
+          #!/bin/sh
+          exit 97
+
+    - name: Point the CI Copier launcher at the incomplete uv environment
+      ansible.builtin.file:
+        src: "{{ copier_uv_tool_dir }}/copier/bin/copier"
+        dest: "{{ copier_uv_tool_bin_dir }}/copier"
+        state: link
+
     - name: Ensure the CI desktop entry directory exists
       ansible.builtin.file:
         path: /root/.local/share/applications
@@ -143,6 +197,7 @@
       vars:
         git_tools_packages:
           - gh
+    - role: copier
     - role: borg_vorta
       vars:
         borg_vorta_packages: []
