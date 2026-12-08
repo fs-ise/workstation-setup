@@ -16,7 +16,10 @@ ansible-playbook -i inventory -K playbooks/lab-stack.yml --tags opencode
 
 The role also installs CLI tools commonly used when exploring and working with
 repositories: `ripgrep`, `fd-find`, `jq`, `gh`, `git-delta`, `fzf`, `bat`,
-`ShellCheck`, and `tree`.
+`ShellCheck`, `tree`, and `patchutils`.
+
+`patchutils` provides command-line tools for inspecting and manipulating patch
+files, which can help when reviewing or applying code changes.
 
 It installs Fedora's versioned Node.js 22 runtime and npm packages for the
 OpenCode CLI, matching the runtime used by Thunderbird MCP.
@@ -40,6 +43,7 @@ fzf --version
 bat --version
 shellcheck --version
 tree --version
+command -v filterdiff
 ```
 :::
 

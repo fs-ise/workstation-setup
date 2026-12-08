@@ -12,6 +12,7 @@ opencode_dependencies:
   - bat
   - ShellCheck
   - tree
+  - patchutils
 
 opencode_npm_package: opencode-ai
 opencode_voice_plugin: "@hxnnxs/opencode-voice"
