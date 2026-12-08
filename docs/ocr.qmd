@@ -119,15 +119,25 @@ searchable:
   extract document structure and content for downstream AI workflows. It is a
   hosted API, so review costs, credentials, and data-handling requirements
   before uploading research or institutional documents.
-- [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) provides trainable,
-  deep-learning OCR and document-layout models for many languages and complex
-  extraction pipelines. It requires more model/runtime setup, and producing a
-  searchable archival PDF needs additional pipeline work.
 - [Baidu Unlimited OCR](https://cloud.baidu.com/product/ocr.html) is a managed
   OCR option for high-volume or application-integrated extraction. It requires
   a Baidu cloud account and sending documents to an external service; confirm
   current service limits, pricing, supported regions, and privacy terms before
   use.
+
+### Alternatives to watch
+
+These open-source projects may suit future OCR or document-processing needs,
+but are not currently installed or integrated into the workstation setup:
+
+- [RapidOCR](https://github.com/rapidai/rapidocr) supports offline OCR across
+  platforms and inference runtimes such as ONNX Runtime and OpenVINO. Evaluate
+  its model-language coverage (especially for German and English), runtime
+  requirements, and the extra work needed to create searchable PDFs.
+- [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) offers multilingual
+  OCR as well as document-layout and structured-extraction capabilities. Its
+  model and runtime setup is broader than the current OCRmyPDF workflow, and
+  producing searchable PDFs requires additional pipeline integration.
 :::
 
 ## Best practices and useful links
