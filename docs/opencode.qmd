@@ -18,6 +18,9 @@ The role also installs CLI tools commonly used when exploring and working with
 repositories: `ripgrep`, `fd-find`, `jq`, `gh`, `git-delta`, `fzf`, `bat`,
 `ShellCheck`, and `tree`.
 
+It installs Fedora's versioned Node.js 22 runtime and npm packages for the
+OpenCode CLI, matching the runtime used by Thunderbird MCP.
+
 The role also installs the [OpenCode Voice plugin](https://github.com/ihxnnxs/opencode-voice)
 in the target user's global OpenCode configuration. Restart OpenCode after installation
 or an update. On first use, choose a local transcription model; its runtime and model

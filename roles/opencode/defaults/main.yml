@@ -1,7 +1,8 @@
 ---
 opencode_dependencies:
-  - nodejs
-  - npm
+  - nodejs22
+  - nodejs22-bin
+  - nodejs22-npm
   - ripgrep
   - fd-find
   - jq
