@@ -3,6 +3,7 @@ nemo_packages:
   - nemo
   - nemo-fileroller
   - nemo-preview
+  - nemo-extensions
 
 # Remove the embedded terminal extension installed by older versions of this role.
 nemo_obsolete_packages:

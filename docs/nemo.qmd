@@ -2,13 +2,20 @@
 title: "Nemo file manager"
 ---
 
-Install Nemo and its archive and preview capabilities for shared workstation workflows.
+Install Nemo, its archive and preview capabilities, and libraries used by Nemo
+extensions for shared workstation workflows.
 
 ```sh
 ansible-playbook -i inventory -K playbooks/lab-stack.yml --tags nemo
 ```
 
-OCRmyPDF and GROBID continue to own their application-specific Nemo actions; run their tags separately. User preferences, desktop shortcuts, and personal Nemo actions are intentionally left to each user or a personal overlay.
+OCRmyPDF and GROBID continue to own their application-specific Nemo actions; run
+their tags separately. User preferences, desktop shortcuts, and personal Nemo
+actions are intentionally left to each user or a personal overlay.
+
+The role includes `nemo-extensions`, which provides libraries used by Nemo
+extensions. This package does not configure extensions, preferences, or custom
+actions.
 
 ::: {.callout-manual}
 **🔧 Manual setup and configuration**

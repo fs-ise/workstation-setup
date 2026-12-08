@@ -9,7 +9,12 @@ TASKS = (ROOT / "roles/nemo/tasks/main.yml").read_text(encoding="utf-8")
 
 class NemoRoleTests(unittest.TestCase):
     def test_role_keeps_generic_nemo_capabilities(self):
-        for package in ("nemo", "nemo-fileroller", "nemo-preview"):
+        for package in (
+            "nemo",
+            "nemo-fileroller",
+            "nemo-preview",
+            "nemo-extensions",
+        ):
             self.assertIn(f"  - {package}\n", DEFAULTS)
         self.assertIn('nemo_managed_dnf_packages: "{{ nemo_packages }}"', DEFAULTS)
         self.assertIn("Install Nemo", TASKS)
