@@ -88,6 +88,7 @@ the tag. Do not mark mutating commands unchanged merely to satisfy the test.
 
 - **Executed in Fedora:** the baseline role's global Git configuration, the
   `git_tools` role's GitHub CLI installation and global Git configuration, the
+  Copier role's stale uv-managed tool recovery with a fake CLI,
   `borg_vorta` role with Borg and Vorta installation disabled, the KeePassXC
   role with its package list intentionally empty, and the
   default-applications role's Fedora Quarto MIME recognition, legacy association
