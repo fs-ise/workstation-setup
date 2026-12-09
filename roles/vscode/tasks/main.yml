@@ -51,6 +51,7 @@
     state: present
 
 - name: List installed VS Code extensions from the RPM installation
+  become: true
   become_user: "{{ target_user }}"
   ansible.builtin.command:
     argv: [code, --list-extensions]
@@ -63,6 +64,7 @@
   when: vscode_install_method == 'rpm'
 
 - name: Install missing VS Code extensions with code CLI
+  become: true
   become_user: "{{ target_user }}"
   ansible.builtin.command:
     argv: [code, --install-extension, "{{ item }}"]
@@ -76,6 +78,7 @@
     - item not in vscode_rpm_extensions.stdout_lines
 
 - name: List installed VS Code extensions from the Flatpak installation
+  become: true
   become_user: "{{ target_user }}"
   ansible.builtin.command:
     argv: [flatpak, run, "{{ vscode_flatpak_id }}", --list-extensions]
@@ -88,6 +91,7 @@
   when: vscode_install_method == 'flatpak'
 
 - name: Install missing VS Code extensions for Flatpak
+  become: true
   become_user: "{{ target_user }}"
   ansible.builtin.command:
     argv:
