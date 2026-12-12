@@ -6,6 +6,7 @@
   vars:
     target_user: root
     target_home: /root
+    opencode_guidelines_home: /root/.cache/workstation-setup-ci/agent-guidelines
     copier_uv_tool_dir: /root/.cache/workstation-setup-ci/uv-tools
     copier_uv_tool_bin_dir: /root/.cache/workstation-setup-ci/bin
     baseline_required_packages: []
@@ -30,6 +31,37 @@
         required: false
         mime_types: [application/pdf]
   pre_tasks:
+    - name: Ensure the isolated OpenCode instruction directory exists
+      ansible.builtin.file:
+        path: "{{ opencode_guidelines_home }}/.config/opencode"
+        state: directory
+        mode: "0755"
+
+    - name: Ensure the isolated Claude instruction directory exists
+      ansible.builtin.file:
+        path: "{{ opencode_guidelines_home }}/.claude"
+        state: directory
+        mode: "0755"
+
+    - name: Seed an existing OpenCode instruction file for backup coverage
+      ansible.builtin.copy:
+        dest: "{{ opencode_guidelines_home }}/.config/opencode/AGENTS.md"
+        content: Existing OpenCode guidance used by the CI backup check.
+        force: false
+        mode: "0644"
+
+    - name: Seed an existing Claude instruction file for backup coverage
+      ansible.builtin.copy:
+        dest: "{{ opencode_guidelines_home }}/.claude/CLAUDE.md"
+        content: Existing Claude guidance used by the CI backup check.
+        force: false
+        mode: "0644"
+
+    - name: Exercise OpenCode and Claude Code instruction deployment in an isolated home
+      ansible.builtin.include_role:
+        name: opencode
+        tasks_from: agent_guidelines.yml
+
     - name: Ensure the CI Copier uv tool directories exist
       ansible.builtin.file:
         path: "{{ item }}"
@@ -264,3 +296,57 @@
           - "'*.qmd' in (ci_quarto_mime_definition.content | b64decode)"
           - "'application/x-quarto' not in (ci_quarto_mime_definition.content | b64decode)"
         fail_msg: The role did not install the expected Quarto MIME definition.
+
+    - name: Read the target user's global OpenCode instructions
+      ansible.builtin.slurp:
+        src: /root/.cache/workstation-setup-ci/agent-guidelines/.config/opencode/AGENTS.md
+      register: ci_opencode_guidelines
+
+    - name: Read the target user's global Claude Code instructions
+      ansible.builtin.slurp:
+        src: /root/.cache/workstation-setup-ci/agent-guidelines/.claude/CLAUDE.md
+      register: ci_claude_guidelines
+
+    - name: Verify both clients receive the same target-user instructions
+      ansible.builtin.assert:
+        that:
+          - ci_opencode_guidelines.content == ci_claude_guidelines.content
+          - "'Think Before Coding' in (ci_opencode_guidelines.content | b64decode)"
+          - "'Goal-Driven Execution' in (ci_opencode_guidelines.content | b64decode)"
+        fail_msg: OpenCode and Claude Code did not receive the shared agent guidelines.
+
+    - name: Verify the target user's instruction file ownership and permissions
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - /root/.cache/workstation-setup-ci/agent-guidelines/.config/opencode/AGENTS.md
+        - /root/.cache/workstation-setup-ci/agent-guidelines/.claude/CLAUDE.md
+      register: ci_agent_guideline_stats
+
+    - name: Assert instruction files have target-user ownership and readable mode
+      ansible.builtin.assert:
+        that:
+          - item.stat.pw_name == 'root'
+          - item.stat.gr_name == 'root'
+          - item.stat.mode == '0644'
+        fail_msg: The installed instruction file has unexpected ownership or permissions.
+      loop: "{{ ci_agent_guideline_stats.results }}"
+
+    - name: Find backups of the pre-existing agent instruction files
+      ansible.builtin.find:
+        paths: "{{ item.path }}"
+        patterns: "{{ item.pattern }}"
+        file_type: file
+      loop:
+        - path: "{{ opencode_guidelines_home }}/.config/opencode"
+          pattern: AGENTS.md.*
+        - path: "{{ opencode_guidelines_home }}/.claude"
+          pattern: CLAUDE.md.*
+      register: ci_agent_guideline_backups
+
+    - name: Verify the previous instruction files were backed up
+      ansible.builtin.assert:
+        that:
+          - item.matched > 0
+        fail_msg: An existing agent instruction file was replaced without a backup.
+      loop: "{{ ci_agent_guideline_backups.results }}"

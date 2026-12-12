@@ -1,0 +1,54 @@
+---
+- name: Ensure the target user's OpenCode configuration directory exists
+  ansible.builtin.file:
+    path: "{{ opencode_guidelines_home }}/.config/opencode"
+    state: directory
+    owner: "{{ target_user }}"
+    group: "{{ target_user }}"
+    mode: "0755"
+  become: true
+  become_user: "{{ target_user }}"
+  environment:
+    HOME: "{{ opencode_guidelines_home }}"
+
+- name: Ensure the target user's Claude configuration directory exists
+  ansible.builtin.file:
+    path: "{{ opencode_guidelines_home }}/.claude"
+    state: directory
+    owner: "{{ target_user }}"
+    group: "{{ target_user }}"
+    mode: "0755"
+  become: true
+  become_user: "{{ target_user }}"
+  environment:
+    HOME: "{{ opencode_guidelines_home }}"
+
+# files/karpathy-guidelines.md is an unmodified copy of CLAUDE.md from
+# https://github.com/multica-ai/andrej-karpathy-skills (MIT) at commit
+# 2c606141936f1eeef17fa3043a72095b4765b9c2. Do not edit it locally; update it by
+# downloading the file at a newer commit and reviewing the diff.
+- name: Install global OpenCode instructions for the target user
+  ansible.builtin.copy:
+    src: karpathy-guidelines.md
+    dest: "{{ opencode_guidelines_home }}/.config/opencode/AGENTS.md"
+    owner: "{{ target_user }}"
+    group: "{{ target_user }}"
+    mode: "0644"
+    backup: true
+  become: true
+  become_user: "{{ target_user }}"
+  environment:
+    HOME: "{{ opencode_guidelines_home }}"
+
+- name: Install global Claude Code instructions for the target user
+  ansible.builtin.copy:
+    src: karpathy-guidelines.md
+    dest: "{{ opencode_guidelines_home }}/.claude/CLAUDE.md"
+    owner: "{{ target_user }}"
+    group: "{{ target_user }}"
+    mode: "0644"
+    backup: true
+  become: true
+  become_user: "{{ target_user }}"
+  environment:
+    HOME: "{{ opencode_guidelines_home }}"

@@ -10,6 +10,30 @@
     global: true
     state: present
 
+- name: Import Anthropic Claude Code signing key
+  ansible.builtin.rpm_key:
+    state: present
+    key: "{{ opencode_claude_code_signing_key }}"
+    fingerprint: "{{ opencode_claude_code_signing_key_fingerprint }}"
+
+- name: Configure the Anthropic Claude Code repository
+  ansible.builtin.yum_repository:
+    name: "{{ opencode_claude_code_repo_name }}"
+    description: Claude Code
+    baseurl: "{{ opencode_claude_code_repo_baseurl }}"
+    enabled: true
+    gpgcheck: true
+    gpgkey: "{{ opencode_claude_code_signing_key }}"
+
+- name: Install Claude Code CLI
+  ansible.builtin.dnf:
+    name: "{{ opencode_claude_code_package }}"
+    state: present
+    update_cache: true
+
+- name: Configure global AI agent instructions for the target user
+  ansible.builtin.import_tasks: agent_guidelines.yml
+
 - name: Check OpenCode global configuration for the Voice plugin
   ansible.builtin.command:
     argv:
@@ -49,3 +73,12 @@
 - name: Report OpenCode version
   ansible.builtin.debug:
     msg: "OpenCode {{ opencode_version.stdout }}"
+
+- name: Verify Claude Code installation
+  ansible.builtin.command: claude --version
+  register: opencode_claude_code_version
+  changed_when: false
+
+- name: Report Claude Code version
+  ansible.builtin.debug:
+    msg: "Claude Code {{ opencode_claude_code_version.stdout }}"

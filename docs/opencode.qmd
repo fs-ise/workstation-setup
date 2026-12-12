@@ -24,16 +24,56 @@ files, which can help when reviewing or applying code changes.
 It installs Fedora's versioned Node.js 22 runtime and npm packages for the
 OpenCode CLI, matching the runtime used by Thunderbird MCP.
 
+The role also installs Claude Code from Anthropic's signed stable Fedora DNF
+repository. OpenCode's Claude Agent provider requires Claude Code 2.1.248 or later.
+Ansible installs the CLI but does not sign in or configure account credentials.
+
 The role also installs the [OpenCode Voice plugin](https://github.com/ihxnnxs/opencode-voice)
 in the target user's global OpenCode configuration. Restart OpenCode after installation
 or an update. On first use, choose a local transcription model; its runtime and model
 files are downloaded automatically.
+
+## Global agent instructions
+
+The role installs an unmodified copy of
+[`CLAUDE.md` from multica-ai/andrej-karpathy-skills](https://github.com/multica-ai/andrej-karpathy-skills/blob/2c606141936f1eeef17fa3043a72095b4765b9c2/CLAUDE.md)
+(MIT license), pinned to commit `2c606141936f1eeef17fa3043a72095b4765b9c2`, for the
+configured `target_user`. OpenCode reads it from `~/.config/opencode/AGENTS.md`;
+Claude Code reads the same file from `~/.claude/CLAUDE.md`. These are user-level
+instructions for that account across projects and do not change other workstation
+users or replace a repository's own `AGENTS.md`.
+
+The guidance covers four principles: Think Before Coding, Simplicity First,
+Surgical Changes, and Goal-Driven Execution. It is advisory context rather than an
+enforcement mechanism. Ansible backs up an existing file before replacing it.
+
+To update the guidance, download `CLAUDE.md` at a newer upstream commit to
+`roles/opencode/files/karpathy-guidelines.md`, review the diff, and update the
+pinned commit and checksum in `roles/opencode/tasks/agent_guidelines.yml`,
+`tests/test_opencode_role.py`, and this page.
+
+::: {.callout-check}
+**✅ Check**
+
+Run as the configured workstation user:
+
+```sh
+test -s ~/.config/opencode/AGENTS.md
+test -s ~/.claude/CLAUDE.md
+```
+
+In Claude Code, use `/memory` or `/context all` to confirm the user-level
+instructions are loaded. Start OpenCode in a repository and ask it to summarize
+the global guidance it received.
+:::
 
 ::: {.callout-check}
 **✅ Check**
 
 ```sh
 opencode --version
+claude --version
+claude doctor
 rg --version
 fd --version
 jq --version
@@ -49,21 +89,38 @@ command -v filterdiff
 
 ## Authentication
 
-Authentication is configured manually and is not managed by Ansible.
+Claude Agent uses the Claude Code login for the target user. Authentication is
+configured manually and is not managed by Ansible. This uses a Claude Code account
+login and does not require an Anthropic API key.
 
-Launch OpenCode:
+::: {.callout-manual}
+**🔧 Manual setup and configuration**
+
+1. Sign in to Claude Code as the workstation user:
 
 ```sh
-opencode
+claude auth login
 ```
 
-Inside OpenCode, enter `/connect`, select a provider, and follow its authentication
-prompts. Providers may use an API key or an account sign-in flow. Then run `/models`
-to select an available model. See the [OpenCode provider guide](https://opencode.ai/docs/providers/)
-for provider-specific instructions.
+2. Launch OpenCode, enter `/connect`, and select **Claude Agent**.
+3. Enter `/models` and select an available Claude model.
+:::
 
 OpenCode stores credentials locally; do not commit credentials or local authentication
 files to this repository.
+
+::: {.callout-check}
+**✅ Check**
+
+Run the following in a terminal:
+
+```sh
+claude --version
+claude doctor
+```
+
+In OpenCode, use `/models` to confirm that Claude Agent models are available.
+:::
 
 ## Voice input
 
@@ -123,6 +180,8 @@ pytest -v 2>&1 | tee pytest.log
 Useful references:
 
 - [OpenCode rules and `AGENTS.md`](https://opencode.ai/docs/rules/)
+- [Karpathy-inspired agent guidelines](https://github.com/multica-ai/andrej-karpathy-skills)
+- [Claude Code memory and instruction files](https://code.claude.com/docs/en/memory)
 - [How Makers build: AGENTS.md](https://howmakersbuild.com/agents-md/python)
 - [OpenCode tools and permissions](https://opencode.ai/docs/tools/)
 - [Workstation setup and verification](install_configuration.qmd)
@@ -140,9 +199,18 @@ opencode upgrade
 
 Restart OpenCode after upgrading so it reloads the installed CLI and plugins.
 
+Claude Code is installed from Anthropic's DNF repository and is updated through
+regular system package updates. To update it explicitly:
+
+```sh
+sudo dnf upgrade claude-code
+```
+
 ## References
 
 - [OpenCode School](https://opencode.school/)
 - [OpenCode documentation](https://opencode.ai/docs/)
+- [OpenCode Claude Agent guide](https://opencode.ai/docs/claude-agent/)
+- [Claude Code setup and updates](https://code.claude.com/docs/en/setup)
 - [OpenCode GitHub repository](https://github.com/anomalyco/opencode)
 - [OpenCode Voice plugin](https://github.com/ihxnnxs/opencode-voice)
