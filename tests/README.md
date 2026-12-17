@@ -2,11 +2,15 @@
 
 The CI checks the complete Ansible setup statically and runs a deliberately small,
 safe subset in a Fedora 45 x86_64 container, matching the repository's supported
-platform. The execution test runs the `baseline`, `desktop_apps`,
-`borg_vorta`, and `keepassxc` roles with package installation, TeX Live, and
-Flathub disabled. Desktop cleanup uses a deliberately absent fixture package
-to verify DNF's idempotent `state: absent` behavior. It
-also runs `default_applications` with a reduced fixture and a fake desktop entry,
+platform. The execution test runs the `baseline`, `desktop_apps`, `borg_vorta`,
+`copier`, and `keepassxc` roles with DNF package lists, TeX Live, and Flathub
+disabled. It also runs OpenCode's isolated instruction-file tasks in a temporary
+home, without installing either CLI, and verifies existing instructions are backed
+up. Copier recovery is exercised with a fake `uv`
+command and a stale launcher symlink inside its configured tool directory.
+Desktop cleanup uses a deliberately absent fixture package to verify DNF's
+idempotent `state: absent` behavior. The test also runs `default_applications`
+with a reduced fixture and a fake desktop entry,
 without installing GUI software. It asserts the Git and MIME configuration, runs
 the playbook a second time, and requires `changed=0` in the second play recap.
 Whisper provisioning and CLI behavior are covered with static Ansible idempotence
