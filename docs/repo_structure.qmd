@@ -47,7 +47,7 @@ If present, this directory contains GitHub-specific project automation such as w
 ## How the pieces fit together
 
 1. Follow the New machine pages in `docs/` to install Fedora and clone this repository.
-2. Run `make configure`. It installs the bootstrap packages and pinned Galaxy
+2. Run `make apply`. It installs the bootstrap packages and pinned Galaxy
    collections before calling the main Ansible playbook through `lab-stack`.
 3. The playbook applies focused roles from `roles/`.
 4. Use Software pages for role-specific manual steps and checks.

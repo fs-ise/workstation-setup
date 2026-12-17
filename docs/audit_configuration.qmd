@@ -92,7 +92,7 @@ flowchart TD
   L --> DS
   R --> C[Local drift removed]
 
-  DS --> U[Run make configure again]
+  DS --> U[Run make apply again]
   U --> W[Workstation aligned]
 ```
 :::

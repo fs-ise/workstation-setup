@@ -15,7 +15,7 @@ In order, this command:
    prints a notice;
 2. refreshes Fedora packages with `sudo dnf upgrade --refresh`;
 3. refreshes Flatpak applications with `flatpak update`;
-4. runs the same `make configure` workflow described in
+4. runs the same `make apply` workflow described in
    [Apply configuration](install_configuration.qmd); and
 5. runs `make audit`.
 

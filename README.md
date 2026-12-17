@@ -15,7 +15,7 @@ Documentation available at [https://fs-ise.github.io/workstation-setup/](https:/
 From the repository root, use the same main commands as a personal overlay:
 
 ```sh
-make configure  # Apply or reapply the desired workstation configuration
+make apply    # Apply or reapply the desired workstation configuration
 make update   # Update software, reapply configuration, and audit
 make audit    # Audit unmanaged packages and manual installations
 ```

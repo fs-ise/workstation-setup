@@ -11,10 +11,10 @@ playbook gathers platform facts first and stops with the detected platform if
 the distribution, major version, or architecture is unsupported.
 
 ```sh
-make configure
+make apply
 ```
 
-`make configure` is the canonical command. It reruns the prerequisite setup from
+`make apply` is the canonical command. It reruns the prerequisite setup from
 [Install OS](install_os.qmd), then runs the main workstation playbook through
 the `lab-stack` target. This workflow relies on Ansible and documented package
 policy rather than manual, undocumented changes.

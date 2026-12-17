@@ -1,4 +1,4 @@
-.PHONY: setup configure install update update-base audit lab-stack audit-packages audit-directories backup
+.PHONY: setup apply install update update-base audit lab-stack audit-packages audit-directories backup
 
 VORTA_APP_ID := com.borgbase.Vorta
 
@@ -6,11 +6,11 @@ setup:
 	sudo dnf -y install ansible-core python3 python3-pip dnf-plugins-core
 	ansible-galaxy collection install -r requirements.yml --upgrade
 
-configure: setup
+apply: setup
 	$(MAKE) lab-stack
 
-# Backward-compatible alias; use configure for new workflows.
-install: configure
+# Backward-compatible alias; use apply for new workflows.
+install: apply
 
 update:
 	$(MAKE) update-base
@@ -29,7 +29,7 @@ update-base:
 	fi
 	sudo dnf upgrade --refresh
 	flatpak update
-	$(MAKE) configure
+	$(MAKE) apply
 
 audit:
 	$(MAKE) audit-directories

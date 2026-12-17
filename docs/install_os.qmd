@@ -58,7 +58,7 @@ make setup
 
 This installs `ansible-core`, Python prerequisites, and `dnf-plugins-core`, then
 installs or updates the pinned Ansible Galaxy collections from
-`requirements.yml`. The later `make configure` workflow reruns this idempotent
+`requirements.yml`. The later `make apply` workflow reruns this idempotent
 setup before applying the workstation configuration.
 
 ::: {.callout-check}

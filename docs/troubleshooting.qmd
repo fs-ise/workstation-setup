@@ -10,7 +10,7 @@ Some repository setup tasks require the DNF plugins package.
 
 ```sh
 sudo dnf -y install dnf-plugins-core
-make configure
+make apply
 ```
 
 ## Ansible cannot find the inventory
@@ -28,7 +28,7 @@ From the repository root, rerun the canonical installation command. It refreshes
 the collections declared in `requirements.yml` before running the playbook:
 
 ```sh
-make configure
+make apply
 ```
 
 ## Docker works only after logging in again

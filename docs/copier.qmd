@@ -5,7 +5,7 @@ title: "Copier"
 Install Copier and the template extension loader in the target user's isolated
 `uv` tool environment. The extension is required by templates that declare
 `copier_template_extensions.TemplateExtensionLoader` in `copier.yml`. The normal
-`make configure` workflow installs Copier automatically.
+`make apply` workflow installs Copier automatically.
 
 If uv cannot list Copier but its launcher points to Copier's expected uv tool
 environment, the role repairs that environment. It stops rather than replacing

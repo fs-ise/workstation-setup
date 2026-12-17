@@ -13,12 +13,12 @@ The shared repository works independently and never refers to a particular overl
 The overlay should provide the same main commands as the shared workstation setup:
 
 ```sh
-make configure
+make apply
 make update
 make audit
 ```
 
-- `make configure` applies the desired workstation configuration.
+- `make apply` applies the desired workstation configuration.
 - `make update` updates dependencies and software, reapplies the configuration,
   and audits the result.
 - `make audit` audits the resulting workstation state.

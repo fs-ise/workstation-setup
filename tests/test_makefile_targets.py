@@ -19,8 +19,8 @@ class MakefileTargetTests(unittest.TestCase):
         )
         return result.stdout
 
-    def test_configure_sets_up_dependencies_before_lab_stack(self):
-        output = self.dry_run("configure")
+    def test_apply_sets_up_dependencies_before_lab_stack(self):
+        output = self.dry_run("apply")
         bootstrap = "sudo dnf -y install ansible-core python3 python3-pip dnf-plugins-core"
         galaxy = "ansible-galaxy collection install -r requirements.yml --upgrade"
 
@@ -36,7 +36,7 @@ class MakefileTargetTests(unittest.TestCase):
         self.assertIn("ansible-core", output)
         self.assertIn("requirements.yml", output)
 
-    def test_install_is_a_backward_compatible_configure_alias(self):
+    def test_install_is_a_backward_compatible_apply_alias(self):
         output = self.dry_run("install")
         self.assertIn("ansible-core", output)
         self.assertIn("playbooks/lab-stack.yml", output)
@@ -49,7 +49,7 @@ class MakefileTargetTests(unittest.TestCase):
     def test_update_composes_public_targets(self):
         output = self.dry_run("update")
         self.assertIn("make update-base", output)
-        self.assertIn("make configure", output)
+        self.assertIn("make apply", output)
         self.assertIn("make audit", output)
         self.assertEqual(output.count("ansible-galaxy collection install"), 1)
         self.assertEqual(output.count("playbooks/lab-stack.yml"), 1)
