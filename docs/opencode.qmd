@@ -24,13 +24,20 @@ files, which can help when reviewing or applying code changes.
 It installs Fedora's versioned Node.js 22 runtime and npm packages for the
 OpenCode CLI, matching the runtime used by Thunderbird MCP.
 
+The CLI is OpenCode 2, installed globally from the `@opencode/cli` npm package.
+OpenCode 1 (`opencode-ai`) provides the same `opencode` command, so the role
+uninstalls it first. Configuration in `~/.config/opencode` is kept; see the
+[OpenCode 1 migration guide](https://opencode.ai/docs/migrate-v1/).
+
 The role also installs Claude Code from Anthropic's signed stable Fedora DNF
 repository. OpenCode's Claude Agent provider requires Claude Code 2.1.248 or later.
 Ansible installs the CLI but does not sign in or configure account credentials.
 
 The role also installs the [OpenCode Voice plugin](https://github.com/ihxnnxs/opencode-voice)
-in the target user's global OpenCode configuration. Restart OpenCode after installation
-or an update. On first use, choose a local transcription model; its runtime and model
+in the target user's global OpenCode configuration. It runs `opencode plugin add` only
+when `~/.config/opencode/opencode.json` or `opencode.jsonc` does not list the plugin
+yet, so pinned versions and OpenCode 1 `plugin` entries are left alone. Restart
+OpenCode after installation or an update. On first use, choose a local transcription model; its runtime and model
 files are downloaded automatically.
 
 ## Global agent instructions
@@ -71,7 +78,8 @@ the global guidance it received.
 **✅ Check**
 
 ```sh
-opencode --version
+opencode --version   # 2.x
+npm ls --global @opencode/cli
 claude --version
 claude doctor
 rg --version
@@ -86,6 +94,169 @@ tree --version
 command -v filterdiff
 ```
 :::
+
+## Git commit skill
+
+The role installs the `git-commit` agent skill for every user on the workstation.
+When you ask OpenCode to commit, the skill examines the diff, stages the related
+files, writes a [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/)
+message, and runs `git commit`. It never changes the Git configuration, and it does
+not push or rewrite history unless you tell it to. OpenCode asks for approval before
+each `git commit`.
+
+```sh
+ansible-playbook -i inventory -K playbooks/lab-stack.yml --tags opencode
+```
+
+The role installs two root-owned files that OpenCode on Linux loads for every user:
+
+| File                                       | Purpose                                 |
+| ------------------------------------------ | --------------------------------------- |
+| `/etc/opencode/skills/git-commit/SKILL.md` | The `git-commit` skill                  |
+| `/etc/opencode/opencode.json`              | Asks before the agent runs `git commit` |
+
+The skill is an unmodified copy of
+[`skills/git-commit/SKILL.md` from github/awesome-copilot](https://github.com/github/awesome-copilot/blob/a8940549dcf7258a2cdaa0b7fc9a9ac7fceec466/skills/git-commit/SKILL.md)
+(MIT license), pinned to commit `a8940549dcf7258a2cdaa0b7fc9a9ac7fceec466`.
+Ansible backs up existing files before replacing them. The role manages the whole
+`/etc/opencode/opencode.json`; add any other system-wide settings to
+`roles/opencode/files/system-opencode.json` instead of editing the installed file.
+
+::: {.callout-manual}
+**🔧 Manual setup and configuration**
+
+No manual setup is required. Optionally, users who want the build agent to commit
+without approval can add agent-level rules to their own
+`~/.config/opencode/opencode.json` (or `opencode.jsonc`), merged with their existing
+settings:
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "agents": {
+    "build": {
+      "permissions": [
+        { "action": "shell", "resource": "git commit *", "effect": "allow" },
+        { "action": "shell", "resource": "git -C * commit *", "effect": "allow" }
+      ]
+    }
+  }
+}
+```
+:::
+
+::: {.callout-check}
+**✅ Check**
+
+Run as any workstation user:
+
+```sh
+stat -c '%U:%G %a %n' /etc/opencode /etc/opencode/skills \
+  /etc/opencode/skills/git-commit /etc/opencode/skills/git-commit/SKILL.md \
+  /etc/opencode/opencode.json
+sha256sum /etc/opencode/skills/git-commit/SKILL.md
+jq . /etc/opencode/opencode.json
+
+opencode reload
+opencode debug config | jq -r '.[].path' | grep -x /etc/opencode/opencode.json
+opencode api get /api/skill | jq -r '.data[].id' | grep -x git-commit
+```
+
+Directories should be `root:root 755`, files `root:root 644`, and the checksum
+`a95bb7e996516a1c73df745b0598ba650d7161eb1da559712e8fabb5dacb7c5c`. Both `grep`
+commands should print one line. OpenCode loads skills in the background, so if the
+last command prints nothing right after `opencode reload`, run it again after a few
+seconds.
+
+To check the approval prompt, open OpenCode in a scratch repository:
+
+```sh
+repo=$(mktemp -d)
+git -C "$repo" init -q
+echo test > "$repo/README.md"
+opencode "$repo"
+```
+
+Enter `commit these changes`. OpenCode should load `git-commit` and ask before it
+runs `git commit`. Choose **Reject**, then confirm that nothing was committed:
+
+```sh
+git -C "$repo" rev-parse -q --verify HEAD || echo "No commits"
+```
+:::
+
+### Using the skill
+
+- Ask for a commit in plain language, for example "commit these changes" or "split
+  these changes into separate commits". The agent loads the skill when the request
+  matches its description.
+- Mention `@git-commit` in the prompt to load the skill explicitly.
+- Asking only for a message, for example "suggest a commit message", does not
+  trigger the skill. Its description tells the agent not to use it when you want a
+  message but no commit.
+- Repository rules take precedence: the skill reads commitlint configuration,
+  `CONTRIBUTING.md`, and recent commit messages first.
+
+### Approval before commits
+
+OpenCode's build agent runs shell commands without asking by default. The
+system-wide configuration adds two rules:
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "permissions": [
+    { "action": "shell", "resource": "git commit *", "effect": "ask" },
+    { "action": "shell", "resource": "git -C * commit *", "effect": "ask" }
+  ]
+}
+```
+
+- A pattern that ends in ` *` also matches the command without arguments, so both
+  `git commit` and `git commit -m "..."` ask. The second rule covers
+  `git -C <dir> commit ...`, which the skill uses in subdirectories. OpenCode checks
+  each part of a compound command such as `git add -A && git commit -m "..."`.
+- Choose **Allow once** to run the commit, or **Reject** to stop and review the
+  staged files yourself. **Allow always** saves an approval for the current project,
+  and OpenCode stops asking there.
+- `opencode --auto` approves `ask` rules automatically, so commits run without a
+  prompt.
+- The rules match command text, so other forms such as `git -c key=value commit`
+  are not covered. Treat the prompt as a safeguard against unintended commits, not
+  as a security boundary.
+- `/etc/opencode/opencode.json` has the highest precedence, so top-level
+  `permissions` in user or project configuration cannot remove the prompt.
+  Agent-level `permissions` run after every top-level rule, which is why the
+  optional user configuration above works.
+- Claude Code does not read `/etc/opencode`; the skill and the prompt apply to
+  OpenCode only.
+
+### Updating the pinned skill
+
+Find the newest commit in the
+[file history](https://github.com/github/awesome-copilot/commits/main/skills/git-commit/SKILL.md),
+then download the file at that commit and review the diff:
+
+```sh
+sha=<new-commit-sha>
+curl -fsSL -o roles/opencode/files/git-commit-skill.md \
+  "https://raw.githubusercontent.com/github/awesome-copilot/$sha/skills/git-commit/SKILL.md"
+git diff roles/opencode/files/git-commit-skill.md
+sha256sum roles/opencode/files/git-commit-skill.md
+```
+
+Update the pinned commit and checksum in `roles/opencode/tasks/git_commit_skill.yml`,
+`tests/test_opencode_role.py`, and this page. Do not edit the downloaded file. If the
+upstream skill directory gains supporting files, install them next to `SKILL.md`
+as well.
+
+Useful links:
+
+- [OpenCode skills](https://opencode.ai/docs/skills/)
+- [OpenCode permissions](https://opencode.ai/docs/permissions/)
+- [OpenCode configuration locations](https://opencode.ai/docs/config/#locations)
+- [Upstream `git-commit` skill](https://github.com/github/awesome-copilot/tree/main/skills/git-commit)
+- [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/)
 
 ## Authentication
 

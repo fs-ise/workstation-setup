@@ -14,9 +14,14 @@ opencode_dependencies:
   - tree
   - patchutils
 
-opencode_npm_package: opencode-ai
+opencode_npm_package: "@opencode/cli"
+# OpenCode 1 package; the role removes it because it also provides `opencode`.
+opencode_legacy_npm_package: opencode-ai
 opencode_voice_plugin: "@hxnnxs/opencode-voice"
 opencode_guidelines_home: "{{ target_home }}"
+# OpenCode loads opencode.json and skills/ from this directory for every user on
+# Linux (https://opencode.ai/docs/config/#locations).
+opencode_system_config_dir: /etc/opencode
 
 opencode_claude_code_repo_name: claude-code
 opencode_claude_code_repo_baseurl: https://downloads.claude.ai/claude-code/rpm/stable
