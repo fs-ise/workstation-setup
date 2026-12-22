@@ -23,6 +23,15 @@ vscode_extensions:
   - tamasfe.even-better-toml
   - esbenp.prettier-vscode
 
+# User settings merged into settings.json; other keys are left untouched.
+# Built-in Copilot Chat is unused here and is the main suspect for a hung
+# extension host, which broke Markdown All in One commands and format-on-save.
+vscode_settings:
+  chat.disableAIFeatures: true
+vscode_rpm_settings_file: "{{ target_home }}/.config/Code/User/settings.json"
+vscode_flatpak_settings_file: >-
+  {{ target_home }}/.var/app/{{ vscode_flatpak_id }}/config/Code/User/settings.json
+
 # DNF packages owned by this role; consumed by the package audit.
 vscode_clipboard_packages:
   - xclip

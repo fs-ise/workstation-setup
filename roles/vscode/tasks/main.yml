@@ -108,3 +108,6 @@
   when:
     - vscode_install_method == 'flatpak'
     - item not in vscode_flatpak_extensions.stdout_lines
+
+- name: Configure managed VS Code user settings
+  ansible.builtin.import_tasks: settings.yml

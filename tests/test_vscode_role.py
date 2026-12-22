@@ -7,6 +7,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 TASKS_PATH = ROOT / "roles/vscode/tasks/main.yml"
+SETTINGS_TASKS_PATH = ROOT / "roles/vscode/tasks/settings.yml"
 DEFAULTS_PATH = ROOT / "roles/vscode/defaults/main.yml"
 
 
@@ -102,6 +103,42 @@ class VSCodeRoleTests(unittest.TestCase):
                 for task in self.tasks
                 if "extension" in task["name"].lower()
             )
+        )
+
+    def test_user_settings_are_merged_without_overwriting_other_keys(self):
+        self.assertIs(self.defaults["vscode_settings"]["chat.disableAIFeatures"], True)
+        self.assertIn(
+            {
+                "name": "Configure managed VS Code user settings",
+                "ansible.builtin.import_tasks": "settings.yml",
+            },
+            self.tasks,
+        )
+
+        settings_tasks = yaml.safe_load(SETTINGS_TASKS_PATH.read_text(encoding="utf-8"))
+        merge = next(
+            task for task in settings_tasks
+            if task["name"] == "Merge the managed VS Code user settings"
+        )
+        self.assertIn(
+            "vscode_existing_settings | combine(vscode_settings",
+            merge["ansible.builtin.set_fact"]["vscode_merged_settings"],
+        )
+
+        parse = next(
+            task for task in settings_tasks
+            if task["name"] == "Parse the existing VS Code user settings"
+        )
+        self.assertIn("ansible.builtin.fail", parse["rescue"][0])
+
+        write = next(
+            task for task in settings_tasks
+            if task["name"] == "Write the managed VS Code user settings"
+        )
+        self.assertIs(write["ansible.builtin.copy"]["backup"], True)
+        self.assertEqual(write["become_user"], "{{ target_user }}")
+        self.assertEqual(
+            write["when"], "vscode_merged_settings != vscode_existing_settings"
         )
 
 

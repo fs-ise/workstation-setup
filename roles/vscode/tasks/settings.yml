@@ -1,0 +1,67 @@
+---
+- name: Select the VS Code user settings file
+  ansible.builtin.set_fact:
+    vscode_settings_file: >-
+      {{ vscode_rpm_settings_file if vscode_install_method == 'rpm'
+         else vscode_flatpak_settings_file }}
+
+- name: Ensure the VS Code user settings directory exists
+  ansible.builtin.file:
+    path: "{{ vscode_settings_file | dirname }}"
+    state: directory
+    owner: "{{ target_user }}"
+    group: "{{ target_user }}"
+    mode: "0755"
+  become: true
+  become_user: "{{ target_user }}"
+
+- name: Check the existing VS Code user settings file
+  ansible.builtin.stat:
+    path: "{{ vscode_settings_file }}"
+  register: vscode_settings_stat
+  become: true
+  become_user: "{{ target_user }}"
+
+- name: Read the existing VS Code user settings file
+  ansible.builtin.slurp:
+    path: "{{ vscode_settings_file }}"
+  register: vscode_settings_slurp
+  become: true
+  become_user: "{{ target_user }}"
+  when: vscode_settings_stat.stat.exists
+
+# VS Code accepts comments and trailing commas (JSONC); Ansible does not. Stop
+# instead of rewriting such a file and losing the comments.
+- name: Parse the existing VS Code user settings
+  block:
+    - name: Parse the VS Code user settings as JSON
+      ansible.builtin.set_fact:
+        vscode_existing_settings: >-
+          {{ (vscode_settings_slurp.content | b64decode | from_json)
+             if vscode_settings_stat.stat.exists
+                and (vscode_settings_slurp.content | b64decode | trim | length > 0)
+             else {} }}
+  rescue:
+    - name: Stop when the VS Code user settings are not plain JSON
+      ansible.builtin.fail:
+        msg: >-
+          {{ vscode_settings_file }} is not plain JSON (for example, it contains
+          comments or trailing commas). Add these settings manually or remove the
+          comments, then rerun the vscode tag: {{ vscode_settings | to_json }}
+
+- name: Merge the managed VS Code user settings
+  ansible.builtin.set_fact:
+    vscode_merged_settings: >-
+      {{ vscode_existing_settings | combine(vscode_settings, recursive=True) }}
+
+- name: Write the managed VS Code user settings
+  ansible.builtin.copy:
+    dest: "{{ vscode_settings_file }}"
+    content: "{{ vscode_merged_settings | to_nice_json(indent=2) }}\n"
+    owner: "{{ target_user }}"
+    group: "{{ target_user }}"
+    mode: "0644"
+    backup: true
+  become: true
+  become_user: "{{ target_user }}"
+  when: vscode_merged_settings != vscode_existing_settings

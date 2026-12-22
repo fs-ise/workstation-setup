@@ -48,7 +48,46 @@ reference. No automatic filename suffix is configured.
 6. Confirm that a relative Markdown image reference was inserted.
 :::
 
+## Managed settings and troubleshooting
+
+The role merges `vscode_settings` from `roles/vscode/defaults/main.yml` into the
+user's `settings.json`. Other settings stay untouched, and the previous file is
+kept as a timestamped backup next to it. Managed keys are reset on every run.
+
+| Setting                  | Value  | Why                                                                                                                    |
+| ------------------------ | ------ | ---------------------------------------------------------------------------------------------------------------------- |
+| `chat.disableAIFeatures` | `true` | Copilot Chat is not used and is the main suspect for an extension host that hung at startup. |
+
+When the extension host is unresponsive, Markdown All in One reports
+`command 'markdown.extension.editing.paste' not found` on `Ctrl+V`, and saving
+hangs because format-on-save waits for the extension host.
+
+::: {.callout-manual}
+**🔧 Manual setup and configuration**
+
+- If `settings.json` contains comments or trailing commas, the role stops
+  without changing it. Add the managed settings manually or remove the comments,
+  then rerun the `vscode` tag.
+- If saving hangs or Markdown commands are missing, open the command palette
+  (`Ctrl+Shift+P`) and run **Developer: Restart Extension Host**.
+- To find the extension that blocks the extension host, run
+  **Developer: Show Running Extensions** while the problem occurs, or
+  **Help: Start Extension Bisect**.
+:::
+
+::: {.callout-check}
+**✅ Check**
+
+```sh
+grep disableAIFeatures ~/.config/Code/User/settings.json
+grep -r unresponsive ~/.config/Code/logs/*/window*/renderer.log || echo "No unresponsive extension host logged"
+```
+:::
+
 ## Best practices and useful links
 
 - [Quarto VS Code documentation](https://quarto.org/docs/tools/vscode/)
 - [Markdown Paste on the Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=telesoho.vscode-markdown-paste-image)
+- [VS Code extension bisect](https://code.visualstudio.com/blogs/2021/02/16/extension-bisect)
+- [Disable AI features in VS Code](https://code.visualstudio.com/docs/copilot/faq#_how-can-i-remove-copilot-from-vs-code)
+- [VS Code settings file locations](https://code.visualstudio.com/docs/configure/settings#_settings-file-locations)
