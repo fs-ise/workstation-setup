@@ -336,7 +336,13 @@ opencode session list
 opencode -s <session-id> --fork
 ```
 
-Change **reasoning effort** using `ctrl`+`t`.
+Keyboard shortcuts:
+
+| Shortcut                            | Action                                                                  |
+| ----------------------------------- | ----------------------------------------------------------------------- |
+| `ctrl`+`t`                          | Change **reasoning effort**                                             |
+| `alt`+`up` / `alt`+`down`           | Previous/next open session tab (in the diff viewer: previous/next file) |
+| `ctrl`+`alt`+`u` / `ctrl`+`alt`+`d` | Scroll the conversation up/down by half a page                          |
 
 Attach files to prompt using `@filename`.
 
@@ -355,6 +361,7 @@ Useful references:
 - [Claude Code memory and instruction files](https://code.claude.com/docs/en/memory)
 - [How Makers build: AGENTS.md](https://howmakersbuild.com/agents-md/python)
 - [OpenCode tools and permissions](https://opencode.ai/docs/tools/)
+- [OpenCode keybinds](https://opencode.ai/docs/cli/keybinds)
 - [Workstation setup and verification](install_configuration.qmd)
 
 ## Updates
