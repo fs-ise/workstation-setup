@@ -31,11 +31,16 @@ opencode_claude_code_managed_dir: /etc/claude-code
 #   https://github.com/github/awesome-copilot (MIT) at commit
 #   a8940549dcf7258a2cdaa0b7fc9a9ac7fceec466. Do not edit it locally; update it
 #   by downloading the file at a newer commit and reviewing the diff.
+# - citation-check is an unmodified copy of plugin/skills/citation-check/SKILL.md
+#   from https://github.com/scdenney/open-science-skills (CC BY-NC 4.0) at
+#   commit e7c76a60bc72a234c0982850b43f54b3e085b55d. Do not edit it locally;
+#   update it the same way as git-commit.
 # - quarto-teaching and bibliographic-records are maintained in this repository.
 opencode_shared_skills:
   - git-commit
   - quarto-teaching
   - bibliographic-records
+  - citation-check
 # Skill IDs that were shared before. The role deletes them from both skill
 # directories. Remove an ID from opencode_shared_skills when you add it here.
 opencode_retired_shared_skills: []

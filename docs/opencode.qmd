@@ -111,6 +111,7 @@ ansible-playbook -i inventory -K playbooks/lab-stack.yml --tags opencode
 | `git-commit`            | Stage changes and commit them with a Conventional Commits message             | [github/awesome-copilot](https://github.com/github/awesome-copilot/tree/main/skills/git-commit) (MIT), pinned to commit `a8940549dcf7258a2cdaa0b7fc9a9ac7fceec466` |
 | `quarto-teaching`       | Create and edit Quarto slides, teaching notes, and exercises for courses      | This repository (draft)                                                                                                                        |
 | `bibliographic-records` | Load, convert, combine, and export bibliographic records with bibliography-io | This repository (draft)                                                                                                                        |
+| `citation-check`        | Audit a manuscript's citations, reference list, and DOIs                      | [scdenney/open-science-skills](https://github.com/scdenney/open-science-skills/tree/main/plugin/skills/citation-check) by Steven Denney ([CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/)), pinned to commit `e7c76a60bc72a234c0982850b43f54b3e085b55d` |
 
 The role installs these root-owned files:
 
@@ -168,29 +169,34 @@ Run as any workstation user:
 stat -c '%U:%G %a %n' /etc/opencode/skills /etc/opencode/skills/* \
   /etc/opencode/skills/*/SKILL.md /etc/opencode/opencode.json
 ls -l /etc/claude-code/.claude/skills/
-sha256sum /etc/opencode/skills/git-commit/SKILL.md
+sha256sum /etc/opencode/skills/git-commit/SKILL.md \
+  /etc/opencode/skills/citation-check/SKILL.md
 jq . /etc/opencode/opencode.json
 claude plugin validate /etc/opencode/skills
 
 opencode reload
 opencode debug config | jq -r '.[].path' | grep -x /etc/opencode/opencode.json
 opencode api get /api/skill | jq -r '.data[].id' \
-  | grep -x -e git-commit -e quarto-teaching -e bibliographic-records
+  | grep -x -e git-commit -e quarto-teaching -e bibliographic-records \
+    -e citation-check
 ```
 
 - Directories should be `root:root 755` and files `root:root 644`.
 - Each entry in `/etc/claude-code/.claude/skills/` should be a symlink to
   `/etc/opencode/skills/<id>`.
-- The checksum should be
-  `a95bb7e996516a1c73df745b0598ba650d7161eb1da559712e8fabb5dacb7c5c`.
+- The checksums should be
+  `a95bb7e996516a1c73df745b0598ba650d7161eb1da559712e8fabb5dacb7c5c` for
+  `git-commit` and
+  `7f97ce99656c3cb6cda983d052245f4540d4aad972a657917982ecf2bf01791c` for
+  `citation-check`.
 - `claude plugin validate` should report `Validation passed`. It does not follow
   symlinks, so it checks `/etc/opencode/skills` rather than the Claude Code
   directory.
-- The last `grep` should print three lines. OpenCode loads skills in the background,
+- The last `grep` should print four lines. OpenCode loads skills in the background,
   so if it prints fewer right after `opencode reload`, run it again after a few
   seconds.
 
-In Claude Code, enter `/skills` and confirm that the three shared skills are listed.
+In Claude Code, enter `/skills` and confirm that the four shared skills are listed.
 :::
 
 ### Adding a shared skill
@@ -352,6 +358,43 @@ Example prompts:
 - "Combine `scopus.ris` and `wos.ciw` into `records.bib`."
 - "Export `records.bib` to Excel."
 
+### Citation check skill
+
+The `citation-check` skill audits the citations in a manuscript (LaTeX, Markdown,
+Word export, or pasted text) and its bibliography. It checks that each cited work
+exists, that each DOI resolves to that work, that in-text citations and the reference
+list match, that entries follow APA 7 or the journal style you name, and whether
+key sources support the claims they are cited for. It writes a Citation Audit
+Report with blocking, recommended, and minor issues.
+
+- The skill looks up entries in Crossref, OpenAlex, DataCite, and on the web, so
+  titles, author names, and DOIs from the bibliography are sent to these services.
+  It sends an email address to Crossref only if you give one for that purpose.
+- An entry it could not look up is labeled `NOT CHECKED`, not judged from the
+  model's memory. Without web access, it still compares in-text citations with the
+  reference list and checks the style, but labels every existence and DOI check
+  `NOT CHECKED`.
+- Its description points figure and table checks to a `figure-table-audit` skill,
+  which is not installed here.
+
+Example prompts:
+
+- "Check the citations in `paper.tex` against `references.bib`."
+- "Verify the DOIs in `references.bib`."
+
+To update the pinned copy, follow [Updating the pinned skill](#updating-the-pinned-skill)
+with the
+[file history](https://github.com/scdenney/open-science-skills/commits/main/plugin/skills/citation-check/SKILL.md)
+of the upstream skill:
+
+```sh
+sha=<new-commit-sha>
+curl -fsSL -o roles/opencode/files/skills/citation-check/SKILL.md \
+  "https://raw.githubusercontent.com/scdenney/open-science-skills/$sha/plugin/skills/citation-check/SKILL.md"
+git diff roles/opencode/files/skills/citation-check/SKILL.md
+sha256sum roles/opencode/files/skills/citation-check/SKILL.md
+```
+
 Useful links:
 
 - [OpenCode skills](https://opencode.ai/docs/skills/)
@@ -360,6 +403,7 @@ Useful links:
 - [Claude Code skills](https://code.claude.com/docs/en/skills)
 - [Agent Skills specification](https://agentskills.io/specification)
 - [Upstream `git-commit` skill](https://github.com/github/awesome-copilot/tree/main/skills/git-commit)
+- [Upstream `citation-check` skill](https://github.com/scdenney/open-science-skills/tree/main/plugin/skills/citation-check)
 - [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/)
 - [File conversion](conversion.qmd)
 

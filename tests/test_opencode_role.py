@@ -44,6 +44,11 @@ UPSTREAM_SKILLS = {
         "a8940549dcf7258a2cdaa0b7fc9a9ac7fceec466",
         "a95bb7e996516a1c73df745b0598ba650d7161eb1da559712e8fabb5dacb7c5c",
     ),
+    # plugin/skills/citation-check/SKILL.md in scdenney/open-science-skills.
+    "citation-check": (
+        "e7c76a60bc72a234c0982850b43f54b3e085b55d",
+        "7f97ce99656c3cb6cda983d052245f4540d4aad972a657917982ecf2bf01791c",
+    ),
 }
 SYSTEM_CONFIG_PATH = ROOT / "roles/opencode/files/system-opencode.json"
 DOCS = (ROOT / "docs/opencode.qmd").read_text(encoding="utf-8")
