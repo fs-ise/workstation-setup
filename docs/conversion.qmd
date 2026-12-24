@@ -120,14 +120,14 @@ Image and layout rules (apply automatically):
 
 ```sh
 uv run --with bibliography-io python - <<'PY'
-from bibliography_io import load_raw, write
+from bibliography_io import load, write
 
-records = load_raw("references.ris")
+records = load("references.ris")
 write(records, path="references.bib")
 PY
 ```
 
-This example uses the library’s raw I/O API. Inspect converted records for fields that may not map directly between formats. Consult the project’s [format support table](https://colrev-environment.github.io/bibliography-io/usage.html#supported-formats) for current read/write capabilities and optional format dependencies.
+`load()` maps each format's fields to common bibliographic fields, so the records can be written to another format. Do not use `load_raw()` for conversion: it returns the source tags unchanged, such as `TI` and `AU` in RIS, and `write()` cannot convert them. Inspect converted records for fields that may not map directly between formats. Consult the project’s [format support table](https://colrev-environment.github.io/bibliography-io/usage.html#supported-formats) for current read/write capabilities and optional format dependencies.
 
 ## Video conversion
 
