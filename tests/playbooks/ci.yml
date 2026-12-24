@@ -7,6 +7,9 @@
     target_user: root
     target_home: /root
     opencode_guidelines_home: /root/.cache/workstation-setup-ci/agent-guidelines
+    opencode_system_config_dir: /root/.cache/workstation-setup-ci/agent-skills/opencode
+    opencode_claude_code_managed_dir: /root/.cache/workstation-setup-ci/agent-skills/claude-code
+    opencode_retired_shared_skills: [ci-retired-skill]
     copier_uv_tool_dir: /root/.cache/workstation-setup-ci/uv-tools
     copier_uv_tool_bin_dir: /root/.cache/workstation-setup-ci/bin
     baseline_required_packages: []
@@ -61,6 +64,52 @@
       ansible.builtin.include_role:
         name: opencode
         tasks_from: agent_guidelines.yml
+
+    # Seed only once: the second run must report changed=0.
+    - name: Check whether the retired CI skill was seeded in an earlier run
+      ansible.builtin.stat:
+        path: "{{ opencode_system_config_dir | dirname }}/retired-skill-seeded"
+      register: ci_retired_skill_marker
+
+    - name: Seed a retired shared skill on the first CI run
+      when: not ci_retired_skill_marker.stat.exists
+      block:
+        - name: Create the retired skill and Claude Code skill directories
+          ansible.builtin.file:
+            path: "{{ item }}"
+            state: directory
+            mode: "0755"
+          loop:
+            - "{{ opencode_system_config_dir }}/skills/ci-retired-skill"
+            - "{{ opencode_claude_code_managed_dir }}/.claude/skills"
+
+        - name: Write the retired skill
+          ansible.builtin.copy:
+            dest: "{{ opencode_system_config_dir }}/skills/ci-retired-skill/SKILL.md"
+            content: |
+              ---
+              name: ci-retired-skill
+              description: Retired skill used by the CI removal check.
+              ---
+            mode: "0644"
+
+        - name: Link the retired skill for Claude Code
+          ansible.builtin.file:
+            src: "{{ opencode_system_config_dir }}/skills/ci-retired-skill"
+            path: "{{ opencode_claude_code_managed_dir }}/.claude/skills/ci-retired-skill"
+            state: link
+
+        - name: Record that the retired skill was seeded
+          ansible.builtin.copy:
+            dest: "{{ opencode_system_config_dir | dirname }}/retired-skill-seeded"
+            content: ""
+            mode: "0644"
+
+    - name: Exercise shared skill installation and retirement in an isolated directory
+      ansible.builtin.include_role:
+        name: opencode
+        tasks_from: shared_skills.yml
+        public: true
 
     - name: Ensure the CI Copier uv tool directories exist
       ansible.builtin.file:
@@ -350,3 +399,48 @@
           - item.matched > 0
         fail_msg: An existing agent instruction file was replaced without a backup.
       loop: "{{ ci_agent_guideline_backups.results }}"
+
+    - name: Read the installed shared skills
+      ansible.builtin.stat:
+        path: "{{ opencode_system_config_dir }}/skills/{{ item }}/SKILL.md"
+      loop: "{{ opencode_shared_skills }}"
+      register: ci_shared_skill_files
+
+    - name: Verify the shared skills are root-owned and readable
+      ansible.builtin.assert:
+        that:
+          - item.stat.exists
+          - item.stat.pw_name == 'root'
+          - item.stat.gr_name == 'root'
+          - item.stat.mode == '0644'
+        fail_msg: A shared skill is missing or has unexpected ownership or permissions.
+      loop: "{{ ci_shared_skill_files.results }}"
+
+    - name: Read the Claude Code skill links
+      ansible.builtin.stat:
+        path: "{{ opencode_claude_code_managed_dir }}/.claude/skills/{{ item }}"
+      loop: "{{ opencode_shared_skills }}"
+      register: ci_claude_skill_links
+
+    - name: Verify the Claude Code links point to the shared skills
+      ansible.builtin.assert:
+        that:
+          - item.stat.islnk
+          - item.stat.lnk_target == opencode_system_config_dir ~ '/skills/' ~ item.item
+        fail_msg: Claude Code does not see a shared skill.
+      loop: "{{ ci_claude_skill_links.results }}"
+
+    - name: Read the retired skill paths
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - "{{ opencode_system_config_dir }}/skills/ci-retired-skill"
+        - "{{ opencode_claude_code_managed_dir }}/.claude/skills/ci-retired-skill"
+      register: ci_retired_skill_paths
+
+    - name: Verify the retired skill was removed from both directories
+      ansible.builtin.assert:
+        that:
+          - not item.stat.exists
+        fail_msg: A retired skill is still installed.
+      loop: "{{ ci_retired_skill_paths.results }}"

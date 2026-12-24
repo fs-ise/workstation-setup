@@ -1,0 +1,86 @@
+---
+# Skill IDs become directory names below /etc, and retired IDs are deleted.
+# Reject anything that is not a plain skill ID, such as "" or "..".
+- name: Validate the shared skill IDs
+  ansible.builtin.assert:
+    that:
+      - item is string
+      - item is match('^[a-z0-9]+(-[a-z0-9]+)*$')
+      - item | length <= 64
+    fail_msg: >-
+      Invalid skill ID '{{ item }}'. Use lowercase letters, digits, and single
+      hyphens, with at most 64 characters.
+    quiet: true
+  loop: "{{ opencode_shared_skills + opencode_retired_shared_skills }}"
+
+- name: Check that no skill is both shared and retired
+  ansible.builtin.assert:
+    that:
+      - opencode_shared_skills | intersect(opencode_retired_shared_skills) | length == 0
+    fail_msg: >-
+      Remove {{ opencode_shared_skills | intersect(opencode_retired_shared_skills) | join(', ') }}
+      from opencode_shared_skills or from opencode_retired_shared_skills.
+    quiet: true
+
+- name: Ensure the system-wide OpenCode and Claude Code skill directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - "{{ opencode_system_config_dir }}"
+    - "{{ opencode_system_config_dir }}/skills"
+    - "{{ opencode_claude_code_managed_dir }}"
+    - "{{ opencode_claude_code_managed_dir }}/.claude"
+    - "{{ opencode_claude_code_managed_dir }}/.claude/skills"
+
+- name: Remove retired skills from Claude Code
+  ansible.builtin.file:
+    path: "{{ opencode_claude_code_managed_dir }}/.claude/skills/{{ item }}"
+    state: absent
+  loop: "{{ opencode_retired_shared_skills }}"
+
+- name: Remove retired skills from OpenCode
+  ansible.builtin.file:
+    path: "{{ opencode_system_config_dir }}/skills/{{ item }}"
+    state: absent
+  loop: "{{ opencode_retired_shared_skills }}"
+
+# Each skill is a directory with SKILL.md and optional supporting files. Git is
+# the source of truth, so the role keeps no backups: backup files inside a skill
+# directory would show up as supporting files for the agent. Files are not
+# executable; skills run their scripts through an interpreter (sh scripts/x.sh).
+- name: Install the shared skills for OpenCode
+  ansible.builtin.copy:
+    src: "skills/{{ item }}/"
+    dest: "{{ opencode_system_config_dir }}/skills/{{ item }}/"
+    owner: root
+    group: root
+    mode: "0644"
+    directory_mode: "0755"
+  loop: "{{ opencode_shared_skills }}"
+
+# Claude Code follows symlinked skill directories, so both clients read the
+# same files.
+- name: Make the shared skills available to Claude Code
+  ansible.builtin.file:
+    src: "{{ opencode_system_config_dir }}/skills/{{ item }}"
+    path: "{{ opencode_claude_code_managed_dir }}/.claude/skills/{{ item }}"
+    state: link
+    owner: root
+    group: root
+  loop: "{{ opencode_shared_skills }}"
+
+# The git-commit skill stages files and runs git commit, and the build agent
+# runs shell commands without asking by default. These system-wide rules ask
+# first.
+- name: Install the system-wide OpenCode configuration
+  ansible.builtin.copy:
+    src: system-opencode.json
+    dest: "{{ opencode_system_config_dir }}/opencode.json"
+    owner: root
+    group: root
+    mode: "0644"
+    backup: true

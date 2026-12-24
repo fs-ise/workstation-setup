@@ -22,6 +22,23 @@ opencode_guidelines_home: "{{ target_home }}"
 # OpenCode loads opencode.json and skills/ from this directory for every user on
 # Linux (https://opencode.ai/docs/config/#locations).
 opencode_system_config_dir: /etc/opencode
+# Claude Code loads skills from .claude/skills/ in this directory for every user
+# on Linux (https://code.claude.com/docs/en/skills).
+opencode_claude_code_managed_dir: /etc/claude-code
+
+# Skill IDs installed for every user from roles/opencode/files/skills/<id>/.
+# - git-commit is an unmodified copy of skills/git-commit/SKILL.md from
+#   https://github.com/github/awesome-copilot (MIT) at commit
+#   a8940549dcf7258a2cdaa0b7fc9a9ac7fceec466. Do not edit it locally; update it
+#   by downloading the file at a newer commit and reviewing the diff.
+# - quarto-teaching and bibliographic-records are maintained in this repository.
+opencode_shared_skills:
+  - git-commit
+  - quarto-teaching
+  - bibliographic-records
+# Skill IDs that were shared before. The role deletes them from both skill
+# directories. Remove an ID from opencode_shared_skills when you add it here.
+opencode_retired_shared_skills: []
 
 opencode_claude_code_repo_name: claude-code
 opencode_claude_code_repo_baseurl: https://downloads.claude.ai/claude-code/rpm/stable

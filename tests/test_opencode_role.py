@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -30,17 +31,20 @@ GUIDELINES = GUIDELINES_PATH.read_text(encoding="utf-8")
 UPSTREAM_GUIDELINES_SHA256 = (
     "694a2d721e41c385f3db492838c23299826df5ba9809e3b0721aac70021e196a"
 )
-GIT_COMMIT_TASKS_TEXT = (ROOT / "roles/opencode/tasks/git_commit_skill.yml").read_text(
-    encoding="utf-8"
+DEFAULTS_TEXT = (ROOT / "roles/opencode/defaults/main.yml").read_text(encoding="utf-8")
+SHARED_SKILLS_TASKS = yaml.safe_load(
+    (ROOT / "roles/opencode/tasks/shared_skills.yml").read_text(encoding="utf-8")
 )
-GIT_COMMIT_TASKS = yaml.safe_load(GIT_COMMIT_TASKS_TEXT)
-GIT_COMMIT_SKILL_PATH = ROOT / "roles/opencode/files/git-commit-skill.md"
-GIT_COMMIT_SKILL_COMMIT = "a8940549dcf7258a2cdaa0b7fc9a9ac7fceec466"
-# SHA-256 of skills/git-commit/SKILL.md in github/awesome-copilot at commit
-# a8940549dcf7258a2cdaa0b7fc9a9ac7fceec466.
-UPSTREAM_GIT_COMMIT_SKILL_SHA256 = (
-    "a95bb7e996516a1c73df745b0598ba650d7161eb1da559712e8fabb5dacb7c5c"
-)
+SKILLS_DIR = ROOT / "roles/opencode/files/skills"
+SKILL_ID_PATTERN = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
+# Unmodified upstream skills: ID -> (upstream commit, SHA-256 of SKILL.md).
+UPSTREAM_SKILLS = {
+    # skills/git-commit/SKILL.md in github/awesome-copilot.
+    "git-commit": (
+        "a8940549dcf7258a2cdaa0b7fc9a9ac7fceec466",
+        "a95bb7e996516a1c73df745b0598ba650d7161eb1da559712e8fabb5dacb7c5c",
+    ),
+}
 SYSTEM_CONFIG_PATH = ROOT / "roles/opencode/files/system-opencode.json"
 DOCS = (ROOT / "docs/opencode.qmd").read_text(encoding="utf-8")
 
@@ -202,62 +206,163 @@ class OpenCodeRoleTests(unittest.TestCase):
         self.assertIn(".config/opencode/AGENTS.md", DOCS)
         self.assertIn(".claude/CLAUDE.md", DOCS)
 
-    def test_git_commit_skill_is_pinned_to_the_upstream_file(self):
+    def test_shared_skill_list_matches_the_vendored_skill_directories(self):
+        shared = DEFAULTS["opencode_shared_skills"]
+        retired = DEFAULTS["opencode_retired_shared_skills"]
+        self.assertEqual(len(shared), len(set(shared)))
         self.assertEqual(
-            UPSTREAM_GIT_COMMIT_SKILL_SHA256,
-            hashlib.sha256(GIT_COMMIT_SKILL_PATH.read_bytes()).hexdigest(),
+            sorted(shared),
+            sorted(path.name for path in SKILLS_DIR.iterdir() if path.is_dir()),
         )
-        self.assertIn(GIT_COMMIT_SKILL_COMMIT, GIT_COMMIT_TASKS_TEXT)
-        self.assertIn(GIT_COMMIT_SKILL_COMMIT, DOCS)
-        self.assertIn(UPSTREAM_GIT_COMMIT_SKILL_SHA256, DOCS)
+        self.assertEqual([], [path.name for path in SKILLS_DIR.iterdir() if path.is_file()])
+        for skill_id in retired:
+            with self.subTest(retired=skill_id):
+                self.assertIsNotNone(SKILL_ID_PATTERN.fullmatch(skill_id))
+                self.assertNotIn(skill_id, shared)
 
-    def test_git_commit_skill_and_approval_are_installed_system_wide(self):
-        self.assertIn("import_tasks: git_commit_skill.yml", TASKS)
+    def test_shared_skills_have_portable_frontmatter(self):
+        for skill_id in DEFAULTS["opencode_shared_skills"]:
+            with self.subTest(skill=skill_id):
+                self.assertIsNotNone(SKILL_ID_PATTERN.fullmatch(skill_id))
+                self.assertLessEqual(len(skill_id), 64)
+
+                text = (SKILLS_DIR / skill_id / "SKILL.md").read_text(encoding="utf-8")
+                self.assertTrue(text.startswith("---\n"))
+                frontmatter = yaml.safe_load(text.split("---\n", 2)[1])
+                self.assertEqual(skill_id, frontmatter["name"])
+                self.assertIsInstance(frontmatter["description"], str)
+                self.assertTrue(frontmatter["description"].strip())
+                self.assertLessEqual(len(frontmatter["description"]), 1024)
+
+    def test_upstream_skills_are_pinned_to_the_upstream_files(self):
+        for skill_id, (commit, sha256) in UPSTREAM_SKILLS.items():
+            with self.subTest(skill=skill_id):
+                self.assertEqual(
+                    sha256,
+                    hashlib.sha256(
+                        (SKILLS_DIR / skill_id / "SKILL.md").read_bytes()
+                    ).hexdigest(),
+                )
+                self.assertIn(commit, DEFAULTS_TEXT)
+                self.assertIn(commit, DOCS)
+                self.assertIn(sha256, DOCS)
+
+    def test_shared_skills_are_installed_for_opencode_and_claude_code(self):
+        self.assertIn("import_tasks: shared_skills.yml", TASKS)
         self.assertEqual("/etc/opencode", DEFAULTS["opencode_system_config_dir"])
+        self.assertEqual("/etc/claude-code", DEFAULTS["opencode_claude_code_managed_dir"])
 
-        directory_tasks = [
-            task for task in GIT_COMMIT_TASKS if "ansible.builtin.file" in task
-        ]
-        self.assertEqual(1, len(directory_tasks))
-        directory = directory_tasks[0]["ansible.builtin.file"]
-        self.assertEqual("directory", directory["state"])
-        self.assertEqual("root", directory["owner"])
-        self.assertEqual("root", directory["group"])
-        self.assertEqual("0755", directory["mode"])
+        for task in SHARED_SKILLS_TASKS:
+            with self.subTest(task=task["name"]):
+                self.assertNotIn("become_user", task)
+
+        directory = next(
+            task
+            for task in SHARED_SKILLS_TASKS
+            if task.get("ansible.builtin.file", {}).get("state") == "directory"
+        )
+        self.assertEqual(
+            {"state": "directory", "owner": "root", "group": "root", "mode": "0755"},
+            {key: directory["ansible.builtin.file"][key] for key in ("state", "owner", "group", "mode")},
+        )
         self.assertEqual(
             [
                 "{{ opencode_system_config_dir }}",
                 "{{ opencode_system_config_dir }}/skills",
-                "{{ opencode_system_config_dir }}/skills/git-commit",
+                "{{ opencode_claude_code_managed_dir }}",
+                "{{ opencode_claude_code_managed_dir }}/.claude",
+                "{{ opencode_claude_code_managed_dir }}/.claude/skills",
             ],
-            directory_tasks[0]["loop"],
+            directory["loop"],
         )
 
-        copy_tasks = [
-            task for task in GIT_COMMIT_TASKS if "ansible.builtin.copy" in task
-        ]
+        install = next(
+            task
+            for task in SHARED_SKILLS_TASKS
+            if task.get("ansible.builtin.copy", {}).get("src") == "skills/{{ item }}/"
+        )
+        self.assertEqual("{{ opencode_shared_skills }}", install["loop"])
         self.assertEqual(
             {
-                "git-commit-skill.md": (
-                    "{{ opencode_system_config_dir }}/skills/git-commit/SKILL.md"
-                ),
-                "system-opencode.json": "{{ opencode_system_config_dir }}/opencode.json",
+                "src": "skills/{{ item }}/",
+                "dest": "{{ opencode_system_config_dir }}/skills/{{ item }}/",
+                "owner": "root",
+                "group": "root",
+                "mode": "0644",
+                "directory_mode": "0755",
             },
-            {
-                task["ansible.builtin.copy"]["src"]: task["ansible.builtin.copy"]["dest"]
-                for task in copy_tasks
-            },
+            install["ansible.builtin.copy"],
         )
-        self.assertEqual(2, len(copy_tasks))
 
-        for task in copy_tasks:
-            copy = task["ansible.builtin.copy"]
-            with self.subTest(src=copy["src"]):
-                self.assertEqual("root", copy["owner"])
-                self.assertEqual("root", copy["group"])
-                self.assertEqual("0644", copy["mode"])
-                self.assertTrue(copy["backup"])
-                self.assertNotIn("become_user", task)
+        link = next(
+            task
+            for task in SHARED_SKILLS_TASKS
+            if task.get("ansible.builtin.file", {}).get("state") == "link"
+        )
+        self.assertEqual("{{ opencode_shared_skills }}", link["loop"])
+        self.assertEqual(
+            {
+                "src": "{{ opencode_system_config_dir }}/skills/{{ item }}",
+                "path": "{{ opencode_claude_code_managed_dir }}/.claude/skills/{{ item }}",
+                "state": "link",
+                "owner": "root",
+                "group": "root",
+            },
+            link["ansible.builtin.file"],
+        )
+
+    def test_retired_skills_are_validated_before_removal_from_both_directories(self):
+        names = [task["name"] for task in SHARED_SKILLS_TASKS]
+        id_check = SHARED_SKILLS_TASKS[0]
+        overlap_check = SHARED_SKILLS_TASKS[1]
+
+        self.assertEqual(
+            "{{ opencode_shared_skills + opencode_retired_shared_skills }}",
+            id_check["loop"],
+        )
+        self.assertIn(
+            "item is match('^[a-z0-9]+(-[a-z0-9]+)*$')",
+            id_check["ansible.builtin.assert"]["that"],
+        )
+        self.assertIn(
+            "opencode_shared_skills | intersect(opencode_retired_shared_skills) | length == 0",
+            overlap_check["ansible.builtin.assert"]["that"],
+        )
+
+        removals = [
+            task
+            for task in SHARED_SKILLS_TASKS
+            if task.get("ansible.builtin.file", {}).get("state") == "absent"
+        ]
+        self.assertEqual(
+            [
+                "{{ opencode_claude_code_managed_dir }}/.claude/skills/{{ item }}",
+                "{{ opencode_system_config_dir }}/skills/{{ item }}",
+            ],
+            [task["ansible.builtin.file"]["path"] for task in removals],
+        )
+        for task in removals:
+            with self.subTest(task=task["name"]):
+                self.assertEqual("{{ opencode_retired_shared_skills }}", task["loop"])
+                self.assertGreater(names.index(task["name"]), 1)
+
+    def test_system_config_is_installed_with_a_backup(self):
+        config = next(
+            task
+            for task in SHARED_SKILLS_TASKS
+            if task.get("ansible.builtin.copy", {}).get("src") == "system-opencode.json"
+        )
+        self.assertEqual(
+            {
+                "src": "system-opencode.json",
+                "dest": "{{ opencode_system_config_dir }}/opencode.json",
+                "owner": "root",
+                "group": "root",
+                "mode": "0644",
+                "backup": True,
+            },
+            config["ansible.builtin.copy"],
+        )
 
     def test_system_config_only_asks_before_git_commit(self):
         config = json.loads(SYSTEM_CONFIG_PATH.read_text(encoding="utf-8"))
@@ -272,19 +377,27 @@ class OpenCodeRoleTests(unittest.TestCase):
             config["permissions"],
         )
 
-    def test_docs_explain_the_git_commit_skill(self):
+    def test_docs_explain_the_shared_skills(self):
         for expected in (
-            "## Git commit skill",
-            "/etc/opencode/skills/git-commit/SKILL.md",
+            "## Shared skills",
+            "/etc/opencode/skills/<id>/",
+            "/etc/claude-code/.claude/skills/<id>",
             "/etc/opencode/opencode.json",
+            "opencode_shared_skills",
+            "opencode_retired_shared_skills",
+            "roles/opencode/files/skills/<id>/SKILL.md",
+            "opencode api get /api/skill",
+            "claude plugin validate",
             "@git-commit",
             "Conventional Commits",
             '"agents"',
-            "opencode api get /api/skill",
-            "roles/opencode/files/git-commit-skill.md",
         ):
             with self.subTest(expected=expected):
                 self.assertIn(expected, DOCS)
+
+        for skill_id in DEFAULTS["opencode_shared_skills"]:
+            with self.subTest(skill=skill_id):
+                self.assertIn(f"`{skill_id}`", DOCS)
 
 
 class OpenCodePluginCheckTests(unittest.TestCase):

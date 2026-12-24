@@ -6,7 +6,8 @@ platform. The execution test runs the `baseline`, `desktop_apps`, `borg_vorta`,
 `copier`, and `keepassxc` roles with DNF package lists, TeX Live, and Flathub
 disabled. It also runs OpenCode's isolated instruction-file tasks in a temporary
 home, without installing either CLI, and verifies existing instructions are backed
-up. Copier recovery is exercised with a fake `uv`
+up. The shared skill tasks install the skills into temporary OpenCode and Claude
+Code directories, and a seeded retired skill must be removed from both. Copier recovery is exercised with a fake `uv`
 command and a stale launcher symlink inside its configured tool directory.
 Desktop cleanup uses a deliberately absent fixture package to verify DNF's
 idempotent `state: absent` behavior. The test also runs `default_applications`

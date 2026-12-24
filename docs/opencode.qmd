@@ -95,38 +95,52 @@ command -v filterdiff
 ```
 :::
 
-## Git commit skill
+## Shared skills
 
-The role installs the `git-commit` agent skill for every user on the workstation.
-When you ask OpenCode to commit, the skill examines the diff, stages the related
-files, writes a [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/)
-message, and runs `git commit`. It never changes the Git configuration, and it does
-not push or rewrite history unless you tell it to. OpenCode asks for approval before
-each `git commit`.
+The role installs agent skills for every user on the workstation. A skill gives the
+agent instructions for one kind of task. The agent sees each skill's description
+and loads the full instructions when a request matches it. OpenCode and Claude Code
+load the same files.
 
 ```sh
 ansible-playbook -i inventory -K playbooks/lab-stack.yml --tags opencode
 ```
 
-The role installs two root-owned files that OpenCode on Linux loads for every user:
+| Skill                   | Use                                                                           | Source                                                                                                                                         |
+| ----------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `git-commit`            | Stage changes and commit them with a Conventional Commits message             | [github/awesome-copilot](https://github.com/github/awesome-copilot/tree/main/skills/git-commit) (MIT), pinned to commit `a8940549dcf7258a2cdaa0b7fc9a9ac7fceec466` |
+| `quarto-teaching`       | Create and edit Quarto slides, teaching notes, and exercises for courses      | This repository (draft)                                                                                                                        |
+| `bibliographic-records` | Load, convert, combine, and export bibliographic records with bibliography-io | This repository (draft)                                                                                                                        |
 
-| File                                       | Purpose                                 |
-| ------------------------------------------ | --------------------------------------- |
-| `/etc/opencode/skills/git-commit/SKILL.md` | The `git-commit` skill                  |
-| `/etc/opencode/opencode.json`              | Asks before the agent runs `git commit` |
+The role installs these root-owned files:
 
-The skill is an unmodified copy of
-[`skills/git-commit/SKILL.md` from github/awesome-copilot](https://github.com/github/awesome-copilot/blob/a8940549dcf7258a2cdaa0b7fc9a9ac7fceec466/skills/git-commit/SKILL.md)
-(MIT license), pinned to commit `a8940549dcf7258a2cdaa0b7fc9a9ac7fceec466`.
-Ansible backs up existing files before replacing them. The role manages the whole
-`/etc/opencode/opencode.json`; add any other system-wide settings to
-`roles/opencode/files/system-opencode.json` instead of editing the installed file.
+| Path                                   | Purpose                                                       |
+| -------------------------------------- | ------------------------------------------------------------- |
+| `/etc/opencode/skills/<id>/`           | Skill files; OpenCode loads them for every user               |
+| `/etc/claude-code/.claude/skills/<id>` | Symlink to the skill directory; Claude Code loads it for every user |
+| `/etc/opencode/opencode.json`          | Asks before the OpenCode agent runs `git commit`              |
+
+- The skill IDs come from `opencode_shared_skills` in
+  `roles/opencode/defaults/main.yml`, and the files from
+  `roles/opencode/files/skills/<id>/`.
+- Directories are `root:root 755` and files `root:root 644`. Files are not
+  executable, so a skill that ships a script must run it through an interpreter,
+  for example `sh scripts/check.sh`.
+- This repository is the source of truth: the role replaces changed skill files
+  without a backup. When a file is deleted from a skill in this repository, the role
+  does not delete it on the workstation.
+- The role manages the whole `/etc/opencode/opencode.json` and backs it up before
+  replacing it. Add other system-wide settings to
+  `roles/opencode/files/system-opencode.json` instead of editing the installed file.
+- Give personal and project skills IDs that differ from the shared skills. In
+  Claude Code, a shared skill takes precedence over a personal or project skill with
+  the same ID.
 
 ::: {.callout-manual}
 **🔧 Manual setup and configuration**
 
-No manual setup is required. Optionally, users who want the build agent to commit
-without approval can add agent-level rules to their own
+No manual setup is required. Optionally, users who want the OpenCode build agent to
+commit without approval can add agent-level rules to their own
 `~/.config/opencode/opencode.json` (or `opencode.jsonc`), merged with their existing
 settings:
 
@@ -151,53 +165,88 @@ settings:
 Run as any workstation user:
 
 ```sh
-stat -c '%U:%G %a %n' /etc/opencode /etc/opencode/skills \
-  /etc/opencode/skills/git-commit /etc/opencode/skills/git-commit/SKILL.md \
-  /etc/opencode/opencode.json
+stat -c '%U:%G %a %n' /etc/opencode/skills /etc/opencode/skills/* \
+  /etc/opencode/skills/*/SKILL.md /etc/opencode/opencode.json
+ls -l /etc/claude-code/.claude/skills/
 sha256sum /etc/opencode/skills/git-commit/SKILL.md
 jq . /etc/opencode/opencode.json
+claude plugin validate /etc/opencode/skills
 
 opencode reload
 opencode debug config | jq -r '.[].path' | grep -x /etc/opencode/opencode.json
-opencode api get /api/skill | jq -r '.data[].id' | grep -x git-commit
+opencode api get /api/skill | jq -r '.data[].id' \
+  | grep -x -e git-commit -e quarto-teaching -e bibliographic-records
 ```
 
-Directories should be `root:root 755`, files `root:root 644`, and the checksum
-`a95bb7e996516a1c73df745b0598ba650d7161eb1da559712e8fabb5dacb7c5c`. Both `grep`
-commands should print one line. OpenCode loads skills in the background, so if the
-last command prints nothing right after `opencode reload`, run it again after a few
-seconds.
+- Directories should be `root:root 755` and files `root:root 644`.
+- Each entry in `/etc/claude-code/.claude/skills/` should be a symlink to
+  `/etc/opencode/skills/<id>`.
+- The checksum should be
+  `a95bb7e996516a1c73df745b0598ba650d7161eb1da559712e8fabb5dacb7c5c`.
+- `claude plugin validate` should report `Validation passed`. It does not follow
+  symlinks, so it checks `/etc/opencode/skills` rather than the Claude Code
+  directory.
+- The last `grep` should print three lines. OpenCode loads skills in the background,
+  so if it prints fewer right after `opencode reload`, run it again after a few
+  seconds.
 
-To check the approval prompt, open OpenCode in a scratch repository:
-
-```sh
-repo=$(mktemp -d)
-git -C "$repo" init -q
-echo test > "$repo/README.md"
-opencode "$repo"
-```
-
-Enter `commit these changes`. OpenCode should load `git-commit` and ask before it
-runs `git commit`. Choose **Reject**, then confirm that nothing was committed:
-
-```sh
-git -C "$repo" rev-parse -q --verify HEAD || echo "No commits"
-```
+In Claude Code, enter `/skills` and confirm that the three shared skills are listed.
 :::
 
-### Using the skill
+### Adding a shared skill
+
+1. Create `roles/opencode/files/skills/<id>/SKILL.md`. Put supporting files, such as
+   references or scripts, next to it.
+   - The ID uses lowercase letters, digits, and single hyphens, with at most 64
+     characters.
+   - The frontmatter `name` must equal the ID.
+   - The `description` (at most 1024 characters) says when to use the skill and when
+     not to. Agents decide from the description alone whether to load the skill.
+2. Add the ID to `opencode_shared_skills` in `roles/opencode/defaults/main.yml`.
+3. For a skill from another repository, download it at a fixed commit and do not
+   edit it. Record the commit in the comment above `opencode_shared_skills`, and the
+   commit and SHA-256 checksum in `UPSTREAM_SKILLS` in `tests/test_opencode_role.py`.
+4. Add the skill to the table above, then run the tests and the role:
+
+```sh
+python -m unittest tests/test_opencode_role.py
+ansible-playbook -i inventory -K playbooks/lab-stack.yml --tags opencode
+```
+
+### Retiring a shared skill
+
+1. Move the ID from `opencode_shared_skills` to `opencode_retired_shared_skills` in
+   `roles/opencode/defaults/main.yml`.
+2. Delete `roles/opencode/files/skills/<id>/` and remove the skill from the table
+   above.
+3. Run the role. It deletes `/etc/claude-code/.claude/skills/<id>` and the whole
+   `/etc/opencode/skills/<id>/` directory.
+
+Keep the ID in `opencode_retired_shared_skills` until the role has run on every
+workstation. Before it deletes anything, the role checks that every ID is a plain
+skill ID and that no ID is both shared and retired.
+
+### Git commit skill
+
+When you ask the agent to commit, the `git-commit` skill examines the diff, stages
+the related files, writes a
+[Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) message, and
+runs `git commit`. It never changes the Git configuration, and it does not push or
+rewrite history unless you tell it to. OpenCode asks for approval before each
+`git commit`.
 
 - Ask for a commit in plain language, for example "commit these changes" or "split
   these changes into separate commits". The agent loads the skill when the request
   matches its description.
-- Mention `@git-commit` in the prompt to load the skill explicitly.
+- Mention `@git-commit` in an OpenCode prompt, or enter `/git-commit` in Claude Code,
+  to load the skill explicitly.
 - Asking only for a message, for example "suggest a commit message", does not
   trigger the skill. Its description tells the agent not to use it when you want a
   message but no commit.
 - Repository rules take precedence: the skill reads commitlint configuration,
   `CONTRIBUTING.md`, and recent commit messages first.
 
-### Approval before commits
+#### Approval before commits
 
 OpenCode's build agent runs shell commands without asking by default. The
 system-wide configuration adds two rules:
@@ -228,10 +277,35 @@ system-wide configuration adds two rules:
   `permissions` in user or project configuration cannot remove the prompt.
   Agent-level `permissions` run after every top-level rule, which is why the
   optional user configuration above works.
-- Claude Code does not read `/etc/opencode`; the skill and the prompt apply to
-  OpenCode only.
+- Claude Code does not read `/etc/opencode/opencode.json`. It asks before shell
+  commands according to its own permission settings. The skill's
+  `allowed-tools: shell(git:*)` line does not name a Claude Code tool (Claude Code
+  calls its shell tool `Bash`), so it does not pre-approve commits there.
 
-### Updating the pinned skill
+::: {.callout-check}
+**✅ Check**
+
+To check the approval prompt, open OpenCode in a scratch repository:
+
+```sh
+repo=$(mktemp -d)
+git -C "$repo" init -q
+echo test > "$repo/README.md"
+opencode "$repo"
+```
+
+Enter `commit these changes`. OpenCode should load `git-commit` and ask before it
+runs `git commit`. Choose **Reject**, then confirm that nothing was committed:
+
+```sh
+git -C "$repo" rev-parse -q --verify HEAD || echo "No commits"
+```
+
+Repeat the test with `claude` in the same repository. Claude Code should also ask
+before it runs `git commit`, unless your Claude Code settings already allow it.
+:::
+
+#### Updating the pinned skill
 
 Find the newest commit in the
 [file history](https://github.com/github/awesome-copilot/commits/main/skills/git-commit/SKILL.md),
@@ -239,24 +313,55 @@ then download the file at that commit and review the diff:
 
 ```sh
 sha=<new-commit-sha>
-curl -fsSL -o roles/opencode/files/git-commit-skill.md \
+curl -fsSL -o roles/opencode/files/skills/git-commit/SKILL.md \
   "https://raw.githubusercontent.com/github/awesome-copilot/$sha/skills/git-commit/SKILL.md"
-git diff roles/opencode/files/git-commit-skill.md
-sha256sum roles/opencode/files/git-commit-skill.md
+git diff roles/opencode/files/skills/git-commit/SKILL.md
+sha256sum roles/opencode/files/skills/git-commit/SKILL.md
 ```
 
-Update the pinned commit and checksum in `roles/opencode/tasks/git_commit_skill.yml`,
-`tests/test_opencode_role.py`, and this page. Do not edit the downloaded file. If the
-upstream skill directory gains supporting files, install them next to `SKILL.md`
-as well.
+Update the pinned commit and checksum in `roles/opencode/defaults/main.yml`,
+`tests/test_opencode_role.py`, and this page. Do not edit the downloaded file. If
+the upstream skill directory gains supporting files, add them next to `SKILL.md` as
+well.
+
+### Quarto teaching skill
+
+The `quarto-teaching` skill helps with Quarto course repositories that follow the
+[FS-ISE teaching repository template](https://github.com/fs-ise/teaching-repository-template):
+one slide deck per session, exercises with assignment and solution profiles, and
+`course.yml` as the single source of truth for dates, rooms, and links. The agent
+reads the repository's own files first and follows them where they differ. It
+renders the files it changes, but does not publish or push.
+
+Example prompts:
+
+- "Add a slide deck for session 3 based on the existing session 2."
+- "Add an exercise on pivot tables with assignment and solution versions."
+
+### Bibliographic records skill
+
+The `bibliographic-records` skill writes short Python scripts that use
+[bibliography-io](https://colrev-environment.github.io/bibliography-io/) 0.6.0 or
+later, run through `uv`. It writes results to new files, compares record counts,
+and reports fields that the target format cannot hold. It does not complete
+metadata or remove duplicates.
+
+Example prompts:
+
+- "Convert `search.ris` to BibTeX."
+- "Combine `scopus.ris` and `wos.ciw` into `records.bib`."
+- "Export `records.bib` to Excel."
 
 Useful links:
 
 - [OpenCode skills](https://opencode.ai/docs/skills/)
 - [OpenCode permissions](https://opencode.ai/docs/permissions/)
 - [OpenCode configuration locations](https://opencode.ai/docs/config/#locations)
+- [Claude Code skills](https://code.claude.com/docs/en/skills)
+- [Agent Skills specification](https://agentskills.io/specification)
 - [Upstream `git-commit` skill](https://github.com/github/awesome-copilot/tree/main/skills/git-commit)
 - [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/)
+- [File conversion](conversion.qmd)
 
 ## Authentication
 

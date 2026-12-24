@@ -43,8 +43,8 @@
 - name: Configure global AI agent instructions for the target user
   ansible.builtin.import_tasks: agent_guidelines.yml
 
-- name: Configure the system-wide git-commit skill and commit approval
-  ansible.builtin.import_tasks: git_commit_skill.yml
+- name: Install the shared agent skills and commit approval for every user
+  ansible.builtin.import_tasks: shared_skills.yml
 
 # opencode plugin add contacts the npm registry even when the plugin is already
 # configured, and it re-adds OpenCode 1 "plugin" entries and replaces pinned
